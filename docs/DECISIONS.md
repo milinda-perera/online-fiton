@@ -66,3 +66,8 @@
 ## 2026-12-29 Centimetres instead of "Tight" and "Loose"
 - The shop page shows the room or stretch in centimetres; those words need wear tests first (project.md section 11). "Too small" stays, because it means the cloth cannot go round the body, or a try-on failed. "Recommended" stays and still rests on ordinary cutting allowances.
 - `advice.py` still uses `tight` and `loose` internally and in the API answer to rank sizes; the page does not show them.
+## 2026-12-29 Real-life checks
+- Creators record on `/real-life` how a real garment fitted one of their fit models: could it be worn, how each place felt, which size they liked best. The form does not show the prediction; it appears after saving.
+- `wear_tests` keeps a copy of the size estimate, so later garment edits do not change old records. The estimate is stored without the simulation, and both are scored separately. A try-on of the same garment version that runs later is filled in by the worker.
+- Records are deleted with the person, the product or the shop. The CSV leaves out names, but it holds body measurements and notes.
+- Nothing in `advice.py` changes by itself: the limits are to be set by hand from the results.

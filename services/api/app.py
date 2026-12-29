@@ -1,6 +1,6 @@
 """Phase 2 API: shops, products, sizes, pattern import, colour/print variants, asset validation, publishing.
 Handlers only read/write rows and small files; drafting and validation run in worker.py."""
-import datetime, hashlib, hmac, io, json, pathlib, re, secrets, shutil, time
+import csv, datetime, hashlib, hmac, io, json, pathlib, re, secrets, shutil, time
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from fastapi import Cookie, Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
@@ -12,8 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import object_session
 import db
-from advice import advise
-from db import FitPreview, Job, Login, Person, Product, Shop, Size, User, Variant
+from advice import advise, room
+from db import FitPreview, Job, Login, Person, Product, Shop, Size, User, Variant, WearTest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FABRICS = {p.stem: p for p in (ROOT / "phase1/fabrics").glob("*.json")}; DEFAULT_FABRIC = "woven_nonstretch_v2"
@@ -333,6 +333,41 @@ def body_file(x, path, name=None):      # what the 3D viewer needs to show the b
     if path == "size_body/fit_report.json": return dict(status="body_only", asked_cm=person_out(x)["body_cm"], **x.report)
     if path == "size_body/body/body_fitted.glb": return FileResponse(f, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-cache"})
     raise HTTPException(404, "not found")
+
+# real-life checks: how a real garment fitted a real person, next to what the site said
+Felt = Literal["too tight", "snug", "right", "roomy", "too loose"]; PLACES = ("Chest", "Waist", "Hips", "Upper arm")
+class WearTestIn(In):
+    product_id: str; size_id: str; person_id: str; could_wear: bool; felt: dict[Literal[PLACES], Felt] = {}
+    preferred: str | None = None      # size id, "none", or null when they did not compare sizes
+    note: str = Field("", max_length=600)
+def wear_out(w, names): return dict(id=w.id, product_id=w.product_id, person_id=w.person_id, person=names.get(w.person_id, ""), could_wear=w.could_wear, felt=w.felt, preferred=w.preferred, note=w.note, predicted=w.predicted, simulated=w.simulated, created_at=w.created_at)
+def wear_tests_of(s, shop): return s.scalars(select(WearTest).where(WearTest.tenant_id == shop.id).order_by(WearTest.created_at.desc())).all()
+@app.get("/v1/wear-tests")
+def wear_tests(me: Me, s: S): names = visible(me); return [wear_out(w, names) for w in wear_tests_of(s, me)]
+@app.post("/v1/wear-tests", status_code=201)
+def add_wear_test(b: WearTestIn, me: Me, s: S):
+    p = own(s, me, b.product_id); z = child(p.sizes, b.size_id, "size"); x = own_person(s, me, b.person_id); best = child(p.sizes, b.preferred, "preferred size").label if b.preferred and b.preferred != "none" else "" if b.preferred else None
+    if x.status != "ready": raise HTTPException(409, "this body is not ready yet")
+    if z.validated_version != p.construction_version or not z.report["ok"]: raise HTTPException(409, "run a successful garment check first")
+    sizes, body, stretch = advice_inputs(p, x); a = advise(sizes, body, stretch); q = a["sizes"].get(z.id)      # the estimate alone: the simulation is compared separately
+    if not q: raise HTTPException(409, "this size has no chest measurement to compare with")
+    girth = {"Hips" if k == "Hem" else k: [round(g, 1), round(y, 1)] for k, (g, y) in room(dict(sizes)[z.id], body).items()}      # a hem above the hips is what goes round them
+    done = next((f.status for f in p.previews if f.size_id == z.id and f.body == x.id and f.version == p.construction_version), None)
+    w = WearTest(tenant_id=me.id, size_id=z.id, person_id=x.id, version=p.construction_version, could_wear=b.could_wear, felt=b.felt, preferred=best, note=b.note, simulated=done,
+        predicted=dict(title=p.title, size=z.label, fabric=p.fabric, stretch=bool(stretch), fit=q["fit"], recommended=next((y.label for y in p.sizes if y.id == a["recommended"]), None), girth_cm=girth))
+    p.wear_tests.append(w); s.commit(); return wear_out(w, visible(me))
+@app.delete("/v1/wear-tests/{wid}", status_code=204)
+def delete_wear_test(wid: str, me: Me, s: S):
+    w = s.scalar(select(WearTest).where(WearTest.id == wid, WearTest.tenant_id == me.id))
+    if not w: raise HTTPException(404, "not found")
+    s.delete(w); s.commit()
+@app.get("/v1/wear-tests.csv")
+def wear_tests_csv(me: Me, s: S):      # for setting the limits in advice.py; without the wearer's name
+    f = io.StringIO(); c = csv.writer(f); text = lambda v: "'" + v if v[:1] in tuple("=+-@\t\r") else v      # a spreadsheet must not run a title or note as a formula
+    c.writerow(["date", "garment", "size", "fabric", "could_wear", "estimate", "simulation", "recommended", "preferred", *(f"{k} {y}" for k in PLACES for y in ("garment_cm", "body_cm", "felt")), "note"])
+    for w in wear_tests_of(s, me):
+        q = w.predicted; c.writerow([w.created_at[:10], text(q["title"]), text(q["size"]), q["fabric"], "yes" if w.could_wear else "no", q["fit"], w.simulated or "", text(q["recommended"] or "none"), "" if w.preferred is None else text(w.preferred or "none"), *(v for k in PLACES for v in (*q["girth_cm"].get(k, ("", "")), w.felt.get(k, ""))), text(w.note)])
+    return Response(f.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="real-life-checks.csv"'})
 @app.get("/v1/jobs/{jid}")
 def get_job(jid: str, me: Me, s: S):
     j = s.scalar(select(Job).where(Job.id == jid, Job.tenant_id == me.id))
@@ -370,8 +405,10 @@ def fitting_out(p, x):
     return dict(product_id=p.id, status=j.status if j else "none", error_code=j and j.error_code, sizes=fit, waiting={z: j.status for j in open_ for z in ([j.size_id] if j.size_id else [z.id for z in p.sizes if z.id not in fit])})
 def size_advice(p, x):
     """The size to recommend, known before anything is simulated; see advice.py."""
-    body = dict((x.report or {}).get("measured_cm") or {}, **{k: v * 100 for k, v in x.body_m.items()}); tried = {f.size_id: f.status for f in p.previews if f.body == x.id and f.version == p.construction_version}
-    return advise([(z.id, dict((z.report or {}).get("garment_cm") or {}, **{k: v * 100 for k, v in (z.garment_m or {}).items()})) for z in p.sizes], body, json.loads(FABRICS[p.fabric].read_text()).get("max_stretch"), tried)
+    return advise(*advice_inputs(p, x), {f.size_id: f.status for f in p.previews if f.body == x.id and f.version == p.construction_version})
+def advice_inputs(p, x):      # garment sizes, body and the fabric's stretch limit
+    body = dict((x.report or {}).get("measured_cm") or {}, **{k: v * 100 for k, v in x.body_m.items()})
+    return [(z.id, dict((z.report or {}).get("garment_cm") or {}, **{k: v * 100 for k, v in (z.garment_m or {}).items()})) for z in p.sizes], body, json.loads(FABRICS[p.fabric].read_text()).get("max_stretch")
 def busy(s, model, *cond):
     if s.scalar(select(func.count()).select_from(model).where(model.status.in_(("queued", "processing")), *cond)) >= MAX_WAITING: raise HTTPException(429, "too many people are waiting right now; try again in a few minutes")
 CUSTOMERS = select(User.tenant_id).where(User.role == "customer")
@@ -421,5 +458,5 @@ app.mount("/phase0/s8_viewer/node_modules/three", StaticFiles(directory=ROOT / "
 @app.get("/{page}", include_in_schema=False)
 @app.get("/{page}/{pid}", include_in_schema=False)
 def website(page: str = "", pid: str = ""):      # one page for all addresses; static/app.js shows the right screen
-    if page not in ("", "login", "signup", "account", "store", "item", "my-body", "studio", "models"): raise HTTPException(404, "not found")
+    if page not in ("", "login", "signup", "account", "store", "item", "my-body", "studio", "models", "real-life"): raise HTTPException(404, "not found")
     return FileResponse(pathlib.Path(__file__).parent / "static/index.html")

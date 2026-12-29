@@ -78,6 +78,7 @@ class Product(Base):
     variants: Mapped[list["Variant"]] = relationship(cascade="all, delete-orphan", order_by="Variant.created_at")
     previews: Mapped[list["FitPreview"]] = relationship(cascade="all, delete-orphan")
     jobs: Mapped[list["Job"]] = relationship(cascade="all, delete-orphan", order_by="Job.created_at")
+    wear_tests: Mapped[list["WearTest"]] = relationship(cascade="all, delete-orphan")
 
 class Size(Base):
     __tablename__ = "garment_sizes"; __table_args__ = (UniqueConstraint("product_id", "label"),)
@@ -133,12 +134,30 @@ class FitPreview(Base):
     status: Mapped[str] = mapped_column(String(20))                            # fit report status: low_confidence completed does_not_fit failed
     reason: Mapped[str] = mapped_column(String(600), default="")
 
+class WearTest(Base):
+    """How a real garment fitted a real person, next to what the site said at that time. `predicted` is a copy: editing the garment later must not change it."""
+    __tablename__ = "wear_tests"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("garments.id"), index=True)
+    size_id: Mapped[str] = mapped_column(String(32))                           # may have been removed since
+    person_id: Mapped[str] = mapped_column(String(32), index=True)             # erase_person deletes these rows
+    version: Mapped[int] = mapped_column()
+    could_wear: Mapped[bool] = mapped_column()
+    felt: Mapped[dict] = mapped_column(JSON)                                   # place -> what the wearer said
+    preferred: Mapped[str | None] = mapped_column(String(12))                  # label of the size they liked best; "" = none of them; null = not compared
+    note: Mapped[str] = mapped_column(String(600), default="")
+    predicted: Mapped[dict] = mapped_column(JSON)                              # title, size, fabric, stretch, fit, recommended, girth_cm {place: [garment, body]}
+    simulated: Mapped[str | None] = mapped_column(String(20))                  # status of the try-on of this version; the worker fills it in if it runs later
+    created_at: Mapped[str] = mapped_column(String(40), default=lambda: datetime.datetime.now(datetime.timezone.utc).isoformat())
+
 ADDED = [("garment_variants", "print_placement", "JSON"), ("garments", "sleeve", "VARCHAR(8) NOT NULL DEFAULT 'short'"), ("jobs", "person_id", "VARCHAR(32)"), ("jobs", "size_id", "VARCHAR(32)"), ("people", "consent_at", "VARCHAR(32)"), ("garment_sizes", "garment_m", "JSON")]       # columns added after the first release; real migrations come with PostgreSQL
 def erase_person(s, x):
-    """Remove the measurements, the body and every try-on made with it, in every shop."""
+    """Remove the measurements, the body, every try-on made with it, in every shop, and every real-life check of this person."""
     xid, tid = x.id, x.tenant_id
     for f in s.scalars(select(FitPreview).where(FitPreview.body == xid)): s.delete(f)
     for j in s.scalars(select(Job).where(Job.person_id == xid)): s.delete(j)
+    for w in s.scalars(select(WearTest).where(WearTest.person_id == xid)): s.delete(w)
     s.delete(x); s.commit(); shutil.rmtree(STORAGE / tid / "people" / xid, ignore_errors=True)
     for f in list(STORAGE.glob(f"*/*/v*/preview/{xid}")): shutil.rmtree(f, ignore_errors=True)
 def room(size, body_m):

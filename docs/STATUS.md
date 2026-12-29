@@ -11,20 +11,20 @@
 
 ## Run and test
 - Site: `services/api/run.sh`, then http://localhost:8000. Development only, listens on this computer only.
-- Service tests (38 pass): `cd services/api && .venv/bin/python -m pytest -q tests`. They use temporary data.
+- Service tests (40 pass): `cd services/api && .venv/bin/python -m pytest -q tests` (run the test files side by side to save time). They use temporary data.
 - Geometry tests: `cd phase1 && ../phase0/.venv/bin/python -m pytest -q tests ../phase0/tests/test_tailor.py ../phase0/tests/test_phase0.py ../phase0/tests/test_person_body.py`.
 - Known failure: `test_wearable_sizes_do_not_stretch[female]` expects size S to be impossible on Female M; the simulation says it can be worn. The user has not decided which is right. Do not loosen the fit limits to change it.
 - Try-on, one size alone: 52 and 59 s in two runs (82 s before the speed work).
 
 ## Take care
-- The project is a local git repository since 2026-12-29, with no remote. `.gitignore` leaves out the data folder, installed software, `spikes/anny-src` (unmodified, commit 8f35dc2) and most generated results, some of which the tests read. `phase1/sizes/` holds body measurements: check before publishing the repository.
+- The project is a local git repository since 2026-12-29, pushed to the user's **public** repository github.com/milinda-perera/online-fiton (public is the user's choice). `.gitignore` leaves out the data folder, installed software, `spikes/anny-src` (unmodified, commit 8f35dc2) and most generated results, some of which the tests read. Never commit customers' data or secrets.
 - `services/api/data/dev.db` holds the user's real products and accounts: back it up before restarting with changes (`dev.backup-before-*.db`).
 - Changes in `phase0/` and `phase1/` affect the running site at once; `app.py`, `db.py`, `advice.py` and `worker.py` need a restart. Check first that no job is queued or processing.
 - Changing `vfp/anny_adapter.py`, `vfp/measure.py`, `vfp/fitcheck.py` or `s1_body/run_s1_s3.py` makes the cached sample bodies stale: refresh the `cache_key` files.
 - After changing shared page code, check the body form, fit-model form and garment form in a browser.
 
 ## Next: proposed, NOT yet approved by the user
-1. Real-life check: 2-3 measured garments worn by a few people, with a page to record the results next to what the site said.
+1. Real-life check: the page is built (`/real-life`, for creators). Now 2-3 measured garments have to be worn by a few people; then set the limits in `advice.py` from the results (CSV download).
 2. Rest of Phase 4: email confirmation and password reset (need an email service), hosting, quotas and billing, staff accounts, activity log, operations page.
 3. Phase 5: sleeveless dresses, then skirts and trousers.
 

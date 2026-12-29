@@ -5,7 +5,7 @@ Run ONE process of each kind: at start it re-queues jobs of its kind that a cras
 import concurrent.futures as cf, json, os, pathlib, queue, shutil, subprocess, sys, threading, time
 from sqlalchemy import select, update
 import db
-from db import FitPreview, Job, Person, Product
+from db import FitPreview, Job, Person, Product, WearTest
 ROOT = pathlib.Path(__file__).resolve().parents[2]; P0 = ROOT / "phase0"; HERE = pathlib.Path(__file__).resolve().parent
 TIMEOUT, MAX_RETRIES = 120, 3
 
@@ -108,7 +108,8 @@ def run_preview(jid):
                 j, p = s.get(Job, jid), s.get(Product, pid)
                 if j is None or p is None or p.construction_version != ver or (person and s.get(Person, person) is None): stop.set(); break
                 for old in s.scalars(select(FitPreview).where(FitPreview.size_id == zid, FitPreview.version == ver, FitPreview.body == body)): s.delete(old)
-                s.flush(); s.add(FitPreview(tenant_id=tid, product_id=pid, size_id=zid, version=ver, body=body, status=st, reason=why)); j.stage = f"{done} of {total}"; s.commit()
+                s.flush(); s.add(FitPreview(tenant_id=tid, product_id=pid, size_id=zid, version=ver, body=body, status=st, reason=why))
+                s.execute(update(WearTest).where(WearTest.size_id == zid, WearTest.version == ver, WearTest.person_id == body).values(simulated=st)); j.stage = f"{done} of {total}"; s.commit()
     if stop.is_set(): finish("failed", "superseded_by_edit")
     elif errs: finish("failed", "timed_out" if any(isinstance(e, subprocess.TimeoutExpired) for e in errs) else "worker_error")
     else: finish("completed", None)
