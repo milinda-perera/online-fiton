@@ -79,14 +79,16 @@ async function store(shop) {
 }
 const VERDICT = { does_not_fit: ['Too small', 'bad'], failed: ['No result', 'warn'] }, verdict = f => VERDICT[f.status] ?? ['Can be worn', 'ok'];
 const chosen = {};
-const FIT = { too_small: 'Too small', tight: 'Tight', loose: 'Loose', good: 'Good room' }, names = a => a.map(x => x.toLowerCase()).join(' and ');
+const names = a => a.map(x => x.toLowerCase()).join(' and ');
+/** Room in centimetres, never "tight" or "loose": those words need wear tests first (project.md section 11). "Too small" stays: the cloth cannot go round the body. */
+const chip = q => q.fit === 'too_small' ? ['Too small', 'bad'] : [`Chest ${q.room_cm.Chest < 0 ? '−' : '+'}${Math.abs(q.room_cm.Chest)}\u00a0cm`, ''];
 /** Why this size: the room on this body, from measurements only. */
 function advice(p, a, z, tried) {
   const q = a.sizes[z.id], rec = p.sizes.find(x => x.id === a.recommended), near = p.sizes.find(x => x.id === a.nearest); if (!q) return null;
-  const rows = Object.entries(q.room_cm).map(([k, v]) => [h('dt', {}, k), h('dd', { class: q.places.includes(k) ? 'error' : '' }, v < 0 ? (stretchy(p) && q.fit !== 'too_small' ? `stretches ${-v} cm` : `${-v} cm smaller than you`) : `${v} cm of room`)]);
-  const say = { good: stretchy(p) ? 'It stretches to fit you, as this fabric should.' : 'It has the usual room.', loose: 'It will be loose.', tight: `It will be tight at the ${names(q.places)}.`, too_small: q.places.length ? `It is too small at the ${names(q.places)}.` : 'A try-on showed that it is too small.' }[q.fit], room = x => a.sizes[x.id]?.room_cm.Chest;
-  const other = rec && z !== rec && q.fit === 'good' ? `It has ${room(z) > room(rec) ? 'more' : 'less'} room than ${rec.label}.` : say;
-  return h('div', { class: 'advice' }, h('p', {}, rec ? h('b', {}, `We recommend size ${rec.label}. `) : h('b', {}, `No size is big enough for you. ${near.label} comes nearest. `), z === rec || !rec && z === near ? say : `You chose ${z.label}. ${other}`),
+  const small = q.fit === 'too_small', room = v => v < 0 ? (stretchy(p) && !small ? `stretches ${-v} cm` : `${-v} cm smaller than you`) : `${v} cm of room`;
+  const rows = Object.entries(q.room_cm).map(([k, v]) => [h('dt', {}, k), h('dd', { class: small && q.places.includes(k) ? 'error' : '' }, room(v))]);
+  const at = q.places.length ? q.places : ['Chest'], say = small ? (q.places.length ? `It is too small at the ${names(q.places)}.` : 'A try-on showed that it is too small.') : `It ${at.map(k => `${q.room_cm[k] < 0 ? '' : 'has '}${room(q.room_cm[k])} at the ${k.toLowerCase()}`).join(' and ')}.`;
+  return h('div', { class: 'advice' }, h('p', {}, rec ? h('b', {}, `We recommend size ${rec.label}. `) : h('b', {}, `No size is big enough for you. ${near.label} comes nearest. `), z === rec || !rec && z === near ? say : `You chose ${z.label}. ${say}`),
     h('dl', { class: 'facts' }, rows), h('p', { class: 'dim small' }, `From your measurements and the garment’s${tried ? '' : '. Try it on to see it in 3D'}.`));
 }
 async function item(id) {
@@ -96,7 +98,7 @@ async function item(id) {
   const src = on ? viewer(`/shopping/products/${id}/fit`, { size: z.id, variant: v?.id ?? '', embed: 1 }) : null, old = main.querySelector('iframe'), keep = src && old?.getAttribute('src') === src;      // a redraw must not reload the 3D view
   const again = () => refresh(), cta = !user ? link('/login?next=/item/' + id, { class: 'btn primary big' }, 'Log in to see your size') : user.role === 'creator' ? h('p', { class: 'dim' }, 'Log in as a customer to try this on your own body.') : !me ? link('/my-body', { class: 'btn primary big' }, 'Create my body to see my size') : !z || r && r.status !== 'failed' ? null
     : h('button', { class: 'primary big fit', disabled: !!mine || me.status !== 'ready', onclick: act(async () => { await api('POST', `/shopping/products/${id}/fit`, { size_id: z.id }); again(); }) }, mine ? spin(mine === 'queued' ? `Size ${z.label} is waiting its turn…` : `Trying on size ${z.label}… about a minute`) : me.status === 'ready' ? `Try on size ${z.label}` : 'Your body is being made…');
-  const mark = x => { const q = fits[x.id]; return x.id === a?.recommended ? ['Recommended', 'ok'] : wait[x.id] ? ['trying on…', ''] : q ? verdict(q) : a?.sizes[x.id] ? [FIT[a.sizes[x.id].fit], a.sizes[x.id].fit === 'too_small' ? 'bad' : ''] : ['', '']; };
+  const mark = x => { const q = fits[x.id]; return x.id === a?.recommended ? ['Recommended', 'ok'] : wait[x.id] ? ['trying on…', ''] : q ? verdict(q) : a?.sizes[x.id] ? chip(a.sizes[x.id]) : ['', '']; };
   const page = h('div', { class: 'item' }, h('div', { class: 'show' }, keep ? old : src ? h('iframe', { src, title: `${p.title} on your body in 3D` }) : h('div', { class: 'pic large' }, flat(p, v, pubPrint(p)))),
     h('div', { class: 'stack' }, h('div', {}, link('/store/' + p.shop_id, { class: 'dim' }, p.shop), h('h1', {}, p.title), h('p', { class: 'price' }, money(p))), p.description && h('p', {}, p.description),
       h('div', {}, h('h3', {}, 'Colour', v && h('span', { class: 'dim' }, ' ' + v.name)), h('div', { class: 'swatches' }, p.variants.map(x => h('button', { class: x === v ? 'on' : '', 'aria-label': x.name, 'aria-pressed': String(x === v), style: '--c:' + x.colour, onclick: () => { c.v = x.id; again(); } })))),

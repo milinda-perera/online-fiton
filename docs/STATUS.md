@@ -17,15 +17,15 @@
 - Try-on, one size alone: 52 and 59 s in two runs (82 s before the speed work).
 
 ## Take care
-- The project is not a git repository. `services/api/data/dev.db` holds the user's real products and accounts: back it up before restarting with changes (`dev.backup-before-*.db`).
+- The project is a local git repository since 2026-12-29, with no remote. `.gitignore` leaves out the data folder, installed software, `spikes/anny-src` (unmodified, commit 8f35dc2) and most generated results, some of which the tests read. `phase1/sizes/` holds body measurements: check before publishing the repository.
+- `services/api/data/dev.db` holds the user's real products and accounts: back it up before restarting with changes (`dev.backup-before-*.db`).
 - Changes in `phase0/` and `phase1/` affect the running site at once; `app.py`, `db.py`, `advice.py` and `worker.py` need a restart. Check first that no job is queued or processing.
 - Changing `vfp/anny_adapter.py`, `vfp/measure.py`, `vfp/fitcheck.py` or `s1_body/run_s1_s3.py` makes the cached sample bodies stale: refresh the `cache_key` files.
 - After changing shared page code, check the body form, fit-model form and garment form in a browser.
 
 ## Next: proposed, NOT yet approved by the user
 1. Real-life check: 2-3 measured garments worn by a few people, with a page to record the results next to what the site said.
-2. Show centimetres instead of "Tight" and "Loose" on the shop page until then. project.md section 11 forbids such labels from girths alone, and the size advice of 2026-12-29 uses them.
-3. Rest of Phase 4: email confirmation and password reset (need an email service), hosting, quotas and billing, staff accounts, activity log, operations page.
-4. Phase 5: sleeveless dresses, then skirts and trousers.
+2. Rest of Phase 4: email confirmation and password reset (need an email service), hosting, quotas and billing, staff accounts, activity log, operations page.
+3. Phase 5: sleeveless dresses, then skirts and trousers.
 
 Other ideas offered: tight/loose colour map on the 3D view; clothes for the bare body before going public (added underwear was removed at the user's request because it squeezed the body).

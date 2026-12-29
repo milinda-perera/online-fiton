@@ -63,3 +63,6 @@
 - `services/api/advice.py` recommends a size at once from the customer's and the garment's measurements (chest, waist, hips or hem, upper arm at matching heights). A finished try-on that did not fit overrules it. This replaces "Closest to you" and the earlier rule that a customer's try-on simulates every size.
 - The limits are ordinary cutting allowances. Checked against the stored simulations: no size it called too small could be worn; the upper-arm limit rests on one size that failed at the sleeves.
 - `POST .../fit` needs `size_id`; creators may choose one size or all.
+## 2026-12-29 Centimetres instead of "Tight" and "Loose"
+- The shop page shows the room or stretch in centimetres; those words need wear tests first (project.md section 11). "Too small" stays, because it means the cloth cannot go round the body, or a try-on failed. "Recommended" stays and still rests on ordinary cutting allowances.
+- `advice.py` still uses `tight` and `loose` internally and in the API answer to rank sizes; the page does not show them.
