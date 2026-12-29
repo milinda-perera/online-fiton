@@ -20,6 +20,7 @@ if a.sleeve == "long" and not stretchy: sys.exit("long sleeves are only availabl
 out = pathlib.Path(a.out).resolve(); out.mkdir(parents=True, exist_ok=True)
 base = dict(os.environ, VFP_DEVICE=a.device)
 if "particle_radius" in fab["solver_params"]["style3d"]: base["PRAD"] = str(fab["solver_params"]["style3d"]["particle_radius"])
+if stretchy and fab.get("fit") != "relaxed" and req.get("gender", 0) > .5 and os.environ.get("VFP_SOFT") != "0": base["VFP_SOFT"] = "1"      # close-fitting cloth shapes the breasts: phase0/vfp/soft.py
 if a.device == "cpu": base["CUDA_VISIBLE_DEVICES"] = ""   # prove the CPU path really runs without a GPU
 def run(cmd, env, cwd=None):
     r = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True)
@@ -116,7 +117,7 @@ for size in sizes:
     rep = dict(schema_version="1.0", size=size, status=status, confidence=dict(level="low" if why else "medium", reasons=why),
         body=dict(status=bm["fit_quality"]["status"], max_abs_error_m=berr, errors_m=bm["fit_quality"]["errors_m"], measurements_m={k: v["value"] for k, v in bm["measurements"].items()}),
         simulation=dict(solver="newton-style3d", device=a.device, wall_s=m["wall_s"], peak_rss_mb=m["peak_rss_mb"], frames=m["frames"],
-                        penetration=m.get("penetration"), edge_strain=m.get("edge_strain_ratio"), stretch=m.get("stretch"), fit_stage_stretch=fit_st),
+                        penetration=m.get("penetration"), edge_strain=m.get("edge_strain_ratio"), stretch=m.get("stretch"), fit_stage_stretch=fit_st, **({"soft_body": m["soft_body"]} if m.get("soft_body") else {})),
         ease=m.get("ease_circumference", {}), fabric=fab["name"], stretch_fabric=stretchy, stretch_needed=need, garment_nominal_body_m=chart["sizes"][size],
         limitations=["Ease is a geometric circumference difference, not a comfort or pressure estimate.", "No tight/loose verdict is given: thresholds need wear-test calibration.", "Single body model (Anny), single garment category."],
         fit_check=gate, artifacts=dict(glb=str(d / "fitted/fit_phase0.glb"), metrics=str(d / "metrics.json")))

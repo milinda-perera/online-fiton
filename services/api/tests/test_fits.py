@@ -57,3 +57,8 @@ def test_start_takes_over_old_results_and_cleans_up(c, seen, monkeypatch):
     fits.tidy(); assert {(r.size_id, r.body) for r in rows(p)} == {(S, "male"), (M, "female")} and not lost.exists() and c.get(f"{u}/preview/male/size_{S}/fit_report.json", headers=h).json()["status"] == "does_not_fit"
     with db.Session() as s: assert not s.scalars(A.select(db.FitPreview)).all()
     r = rows(p); monkeypatch.setattr(fits, "SIM_VERSION", 99); fits.tidy(); assert rows(p) == [] and folders(r) == [False] * 2
+def test_soft_body_version_only_concerns_close_garments_on_women(c, seen, monkeypatch):
+    ps = [product(c, h := shop(c)[1], ("M",), fabric=f) for f in ("knit_compression_v1", "knit_pique_v1", "woven_nonstretch_v2")]
+    def keys():
+        with db.Session() as s: return [fits.input_key(p, p.sizes[0], b) for i in ps for p in [s.get(db.Product, i["id"])] for b in ("female", "male")]
+    a = keys(); monkeypatch.setattr(fits, "SOFT_VERSION", 2); assert [x != y for x, y in zip(a, keys())] == [True, False, False, False, False, False]

@@ -4,7 +4,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1])); from vfp i
 from vfp.distance import signed_distance
 A = pathlib.Path(os.environ.get("VFP_ARTIFACTS") or pathlib.Path(__file__).resolve().parents[1] / "artifacts"); out = A / "fitted"; out.mkdir(exist_ok=True)
 b = np.load(A/"body/body_fitted.npz"); r = np.load(A/"sim_style3d/result.npz"); run = json.load(open(A/"sim_style3d/run.json"))
-body = trimesh.Trimesh(b["vertices"], b["faces"], process=False)
+body = trimesh.Trimesh(r["body_vertices"] if "body_vertices" in r else b["vertices"], b["faces"], process=False)      # as the garment shaped it, if parts of it are soft
 # render mesh: one Loop subdivision of the simulated cloth (display only; every metric uses the simulated mesh)
 gv, gf = trimesh.remesh.subdivide_loop(r["welded_positions"].astype(float), r["welded_tris"], iterations=1)
 sd = signed_distance(body, gv); near = np.flatnonzero(sd > -0.002)     # subdivision rounds corners: keep 2 mm off the skin

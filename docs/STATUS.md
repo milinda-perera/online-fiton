@@ -11,7 +11,7 @@
 
 ## Run and test
 - Site: `services/api/run.sh`, then http://localhost:8000. Development only, listens on this computer only.
-- Service tests (61 pass): `cd services/api && .venv/bin/python -m pytest -q tests` (run the test files side by side to save time). They use temporary data.
+- Service tests (62 pass): `cd services/api && .venv/bin/python -m pytest -q tests` (run the test files side by side to save time). They use temporary data.
 - Geometry tests: `cd phase1 && ../phase0/.venv/bin/python -m pytest -q tests ../phase0/tests/test_tailor.py ../phase0/tests/test_phase0.py ../phase0/tests/test_person_body.py`.
 - Known failure: `test_wearable_sizes_do_not_stretch[female]` expects size S to be impossible on Female M; the simulation says it can be worn. The user has not decided which is right. Do not loosen the fit limits to change it.
 - Try-on, one size alone: 52 and 59 s in two runs (82 s before the speed work).
@@ -21,7 +21,7 @@
 - `services/api/data/dev.db` holds the user's real products and accounts: back it up before restarting with changes (`dev.backup-before-*.db`).
 - Changes in `phase0/` and `phase1/` affect the running site at once; `app.py`, `db.py`, `advice.py` and `worker.py` need a restart. Check first that no job is queued or processing.
 - Changing `vfp/anny_adapter.py`, `vfp/measure.py`, `vfp/fitcheck.py` or `s1_body/run_s1_s3.py` makes the cached sample bodies stale: refresh the `cache_key` files.
-- Fits are saved (`services/api/fits.py`, `data/saved_fits/`) and not simulated again. If a change to the simulation in `phase0/` or `phase1/` makes old results wrong, raise `SIM_VERSION` in `fits.py`; otherwise the site keeps showing them.
+- Fits are saved (`services/api/fits.py`, `data/saved_fits/`) and not simulated again. If a change to the simulation in `phase0/` or `phase1/` makes old results wrong, raise `SIM_VERSION` in `fits.py` (`SOFT_VERSION` if only `phase0/vfp/soft.py` changed); otherwise the site keeps showing them.
 - After changing shared page code, check the body form, fit-model form and garment form in a browser.
 
 ## Next: proposed, NOT yet approved by the user

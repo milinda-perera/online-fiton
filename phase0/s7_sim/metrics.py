@@ -13,7 +13,8 @@ def only_trembles(r):
     if "wander_m" not in r or int(r["wander_frames"]) < 20: return False
     w = r["wander_m"]; return bool(np.isfinite(w).all() and np.percentile(w, 99.5) < 0.005 and w.max() < 0.015)
 def metrics(name):
-    r = np.load(A/name/"result.npz"); run = json.load(open(A/name/"run.json"))
+    r = np.load(A/name/"result.npz"); run = json.load(open(A/name/"run.json")); bv, body = (globals()[k] for k in ("bv", "body"))
+    if "body_vertices" in r: bv = r["body_vertices"]; body = trimesh.Trimesh(bv, bf, process=False)      # soft breasts: the body as the garment shaped it
     p = r["welded_positions"].astype(float); T = r["welded_tris"]; PT = r["panel_tris"]; R2 = r["rest2d"].astype(float)
     out = dict(solver=run["solver"], wall_s=run["wall_s"], cpu_s=run["cpu_s"], peak_rss_mb=run["peak_rss_mb"], frames=run["frames"], particles=run["particles"], tris=run["tris"],
                final_vmax_m_s=run["log"][-1]["vmax"], finite=bool(np.isfinite(p).all()))
@@ -22,6 +23,7 @@ def metrics(name):
         out["status"] = "FAILED (unstable/exploded)"; return out, p
     if (p < lo).any() or (p > hi).any():   # garment left the body: also avoids a huge rtree query on far points
         out["status"] = "FAILED (garment escaped the body region)"; return out, p
+    if run.get("soft_body"): out["soft_body"] = run["soft_body"]
     if "wander_m" in r: out["wander"] = dict(max_m=float(r["wander_m"].max()), p99_5_m=float(np.percentile(r["wander_m"], 99.5)), n_gt_3mm=int((r["wander_m"] > 0.003).sum()))
     if run["log"][-1]["vmax"] > 0.5 and not only_trembles(r):
         out["status"] = "FAILED (not converged: final max speed %.2f m/s)" % run["log"][-1]["vmax"]; return out, p

@@ -9,6 +9,7 @@ from db import FitPreview, Person, Product, SavedFit, Size
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SIM_VERSION = 1      # raise this when a change in phase0/ or phase1/ makes earlier results wrong: every saved fit is then deleted at the next start
+SOFT_VERSION = 1     # the same for phase0/vfp/soft.py: only close-fitting garments on women, the ones it shapes (same rule as in phase1/fit.py)
 FILES = ("fitted/fit_phase0.glb", "body/body_fitted.glb")      # what the 3D viewer shows
 BODIES = {k: ROOT / "phase1/sizes" / dict(male="my_request.json", female="female_request.json").get(k, f"sample_{k}.json") for k in db.SAMPLES}
 
@@ -22,8 +23,9 @@ def body_inputs(s, body):
 def input_key(p, z, body):
     b = body_inputs(object_session(p), body)
     if b is None: return None
+    fabric = read(ROOT / f"phase1/fabrics/{p.fabric}.json"); soft = [SOFT_VERSION] if "max_stretch" in fabric and fabric.get("fit") != "relaxed" and b["gender"] > .5 else []
     garment = dict(pattern=z.pattern_sha256) if z.pattern_key else dict(garment_m=z.garment_m) if z.garment_m else {}
-    return hashlib.sha256(json.dumps([SIM_VERSION, garment, z.body_m, p.sleeve, read(ROOT / f"phase1/fabrics/{p.fabric}.json"), b], sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([SIM_VERSION, garment, z.body_m, p.sleeve, fabric, b, *soft], sort_keys=True).encode()).hexdigest()
 def current(p, body=None):
     """The saved fits of a product that still belong to its present sizes, fabric and bodies."""
     return [f for z in p.sizes for f in z.fits if body in (None, f.body) and f.input_key == input_key(p, z, f.body)]

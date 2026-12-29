@@ -39,7 +39,8 @@ else:
     builder.edge_rest_angle[:] = [0.0] * len(builder.edge_rest_angle)
     ckw = dict(ke=float(os.environ.get("CKE", 1e2)), kd=float(os.environ.get("CKD", 1e0 if SOLVER == "xpbd" else 1e2)), mu=0.3)
 if SOLVER == "vbd": builder.color()
-if not os.environ.get("NOBODY"): builder.add_shape_mesh(body=-1, mesh=newton.Mesh(bv.astype(np.float32), bf.flatten().astype(np.int32)))
+skin = newton.Mesh(bv.astype(np.float32), bf.flatten().astype(np.int32))
+if not os.environ.get("NOBODY"): builder.add_shape_mesh(body=-1, mesh=skin)
 builder.add_ground_plane()
 model = builder.finalize()
 model.soft_contact_ke, model.soft_contact_kd, model.soft_contact_mu = ckw["ke"], ckw["kd"], ckw["mu"]
@@ -105,6 +106,19 @@ def settled(p, last, calm):
     return now, calm + 1 if ok else 0
 last, calm = None, 0
 recent = collections.deque(maxlen=20)      # positions in the last third of a second: metrics.py tells cloth that still travels from a crease that only trembles
+# ---- soft breasts (close-fitting cloth on a woman, last stage): every few frames the skin gives way to the pull of the cloth, see vfp/soft.py
+SOFT_FROM, SOFT_EVERY, SOFT_UNTIL, soft = 40, 5, FRAMES - 25, None      # the cloth first has to lie on the body, and at the end the body has to keep still
+if SOLVER == "style3d" and os.environ.get("VFP_SOFT") == "1" and os.environ.get("VFP_STAGE") != "fit":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1])); from vfp.soft import Soft
+    soft = Soft(bv, bf); soft = soft if soft.on else None
+_ke = np.array(FAB["solver_params"]["style3d"]["tri_aniso_ke"], float); _mass = model.particle_mass.numpy().astype(float)
+def cloth_pull(p):
+    """Force (N) of the stretched cloth and its weight on every particle: the same energy as Style3D's eval_stretch_kernel."""
+    q = p[P["wtris"]].astype(float); F = np.stack([q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]], 2) @ rest_inv; l = np.maximum(np.linalg.norm(F, axis=1), 1e-9); d = F / l[:, None]; dot = (d[:, :, 0] * d[:, :, 1]).sum(1)[:, None]
+    H = np.stack([_ke[0] * (l[:, :1] - 1) * d[:, :, 0] + _ke[2] * dot * d[:, :, 1], _ke[1] * (l[:, 1:] - 1) * d[:, :, 1] + _ke[2] * dot * d[:, :, 0]], 2) * rest_area[:, None, None] @ rest_inv.transpose(0, 2, 1)
+    f = np.zeros((len(p), 3)); np.add.at(f, P["wtris"][:, 0], H[:, :, 0] + H[:, :, 1]); np.add.at(f, P["wtris"][:, 1], -H[:, :, 0]); np.add.at(f, P["wtris"][:, 2], -H[:, :, 1]); f[:, 1] -= 9.81 * _mass; return f
+def give_way():
+    p = s0.particle_q.numpy(); soft.press(p.astype(float), cloth_pull(p), ckw["mu"]); skin.mesh.points.assign(soft.solve(.35).astype(np.float32)); skin.mesh.refit()
 log = []; t0 = time.time(); cpu0 = time.process_time()
 def simulate_frame():
     global s0, s1
@@ -126,6 +140,7 @@ for f in range(1 if graph else 0, FRAMES):
     apply_scale(f); dress(f)
     if graph: wp.capture_launch(graph)
     else: simulate_frame()
+    if soft and SOFT_FROM <= f <= SOFT_UNTIL and f % SOFT_EVERY == 0: give_way()
     if SETTLE and f % 10 == 9 and f >= 49: last, calm = settled(s0.particle_q.numpy(), last, calm)
     if SETTLE and f >= 30 or f >= FRAMES - 20: recent.append(s0.particle_q.numpy())
     done = calm >= 2 or f == FRAMES - 1
@@ -139,10 +154,10 @@ wall = time.time() - t0
 p = s0.particle_q.numpy()
 h = np.array(recent); wander = np.linalg.norm(h - h.mean(0), axis=2).max(0)      # how far each point got from its average place
 out = A / OUTN; out.mkdir(exist_ok=True, parents=True)
-np.savez_compressed(out/"part.npz", welded_positions=p.astype(np.float32), welded_velocities=s0.particle_qd.numpy().astype(np.float32), wander_m=wander.astype(np.float32), wander_frames=len(h), welded_tris=P["wtris"].astype(np.int32), panel_tris=P["panel_tris"].astype(np.int32),
+np.savez_compressed(out/"part.npz", welded_positions=p.astype(np.float32), welded_velocities=s0.particle_qd.numpy().astype(np.float32), wander_m=wander.astype(np.float32), wander_frames=len(h), **(dict(body_vertices=soft.skin()) if soft else {}), welded_tris=P["wtris"].astype(np.int32), panel_tris=P["panel_tris"].astype(np.int32),
                     rest2d=P["rest2d"].astype(np.float32), old2new=P["old2new"].astype(np.int32))
 os.replace(out/"part.npz", out/"result.npz")       # complete before anyone waiting can see it
 json.dump(dict(solver=SOLVER, frames=log[-1]["frame"], iterations=ITER, substeps=sub, fps=fps, wall_s=wall, cpu_s=time.process_time()-cpu0, log=log,
                peak_rss_mb=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024, particles=int(len(p)), tris=int(len(P["wtris"])),
-               newton=__import__("importlib.metadata", fromlist=["x"]).version("newton"), warp=wp.__version__, soft_contact=ckw, fabric=FAB.get("name"), device=DEVICE, shrink_schedule=SH, dressing_phase=DR, init=INIT, collide_each_substep=COLLIDE_EACH_SUBSTEP, contact_gap=pipe.soft_contact_gap), open(out/"run.json","w"), indent=1)
+               newton=__import__("importlib.metadata", fromlist=["x"]).version("newton"), warp=wp.__version__, soft_contact=ckw, fabric=FAB.get("name"), soft_body=soft and soft.report(), device=DEVICE, shrink_schedule=SH, dressing_phase=DR, init=INIT, collide_each_substep=COLLIDE_EACH_SUBSTEP, contact_gap=pipe.soft_contact_gap), open(out/"run.json","w"), indent=1)
 print("done", SOLVER, "wall", round(wall,1), "cpu", round(time.process_time()-cpu0,1), "rss MB", round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024))
