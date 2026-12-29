@@ -24,10 +24,11 @@ def bezier(p, n=24):
 length = lambda p: float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())
 cm = lambda v: f"{v * 100:.0f} cm"
 
-def draft(given, stretch=False):
+def draft(given, stretch=False, relaxed=False):
+    """relaxed: a knit cut with room (T-shirt, sweatshirt): shaped like the loose cut, but its sleeves may be long and it is placed on the body like a knit."""
     miss = [k for k in NEEDED if not given.get(k)]
     if miss: raise Impossible("measure also: " + ", ".join(k.replace("_", " ") for k in miss))
-    g = defaults({k: v for k, v in given.items() if v}, stretch); c, L, A, s, n = g["chest"] / 4, g["length"], g["armhole_depth"], g["shoulder_width"] / 2, g["neck_width"] / 2
+    g = defaults({k: v for k, v in given.items() if v}, stretch and not relaxed); c, L, A, s, n = g["chest"] / 4, g["length"], g["armhole_depth"], g["shoulder_width"] / 2, g["neck_width"] / 2
     if n > s - .02: raise Impossible(f"the neckline ({cm(2*n)} wide) must be at least 4 cm narrower than the shoulders ({cm(2*s)})")
     if s > c + .06: raise Impossible(f"the shoulders ({cm(2*s)}) are too wide for a chest of {cm(4*c)} all the way round. Was the chest measured on one side only? Then double it")
     drop = .235 * (s - n)
@@ -46,7 +47,7 @@ def draft(given, stretch=False):
     h = brentq(lambda v: length(cap(v)) - seam, .02, .6); u = g["sleeve_length"] - h
     if u < .02: raise Impossible(f"the sleeve is too short: with this armhole and upper sleeve it must be at least {cm(np.ceil((h + .02) * 100) / 100)} from the shoulder seam. A wider upper sleeve allows a shorter one")
     if not stretch and u > LOOSE_SLEEVE: raise Impossible(f"this sleeve is too long for the no-stretch fabric: at most {cm(np.floor((h + LOOSE_SLEEVE) * 100) / 100)} from the shoulder seam. Long sleeves need the stretch fabric")
-    if "cuff" not in g: short = (.92 if stretch else 1.) * 2 * b; g["cuff"] = float(np.interp(u, [.25, .45], [short, min(short, .09 + .09 * g["chest"])]))
+    if "cuff" not in g: short = (.92 if stretch and not relaxed else 1.) * 2 * b; g["cuff"] = float(np.interp(u, [.25, .45], [short, min(short, .09 + .09 * g["chest"])]))
     if g["cuff"] > 1.6 * 2 * b: raise Impossible(f"the cuff ({cm(g['cuff'])}) is much wider than the upper sleeve ({cm(2*b)}); flared sleeves are not supported")
     k = g["cuff"] / 2; m = max(2, int(u / .01)); under = np.c_[np.linspace(b, k, m + 1), np.linspace(0, u, m + 1)]; mir = lambda p: p[::-1] * [-1, 1]; half = cap(h)
     def torso(depth, name):
@@ -57,7 +58,8 @@ def draft(given, stretch=False):
     return dict(schema_version="1.0", source=dict(name="vfp/tailor", version="1"), units="m", coordinate_system="2D, x right, y DOWN; panel-local origin", cut="fitted" if stretch else "tailored",
                 asked_finished_m={k: v for k, v in given.items() if v}, finished_m={k: round(float(v), 5) for k, v in g.items()}, panels=dict(front=torso(g["neck_depth"], "front"), back=torso(g["back_neck_depth"], "back"), sleeve=dict(id="sleeve", outline_m=sleeve.tolist(), points=pts)))
 
-if __name__ == "__main__":                              # python -m vfp.tailor GARMENT.json loose|stretch OUTDIR   (exit code 3: these measurements cannot be sewn, reason on stderr)
-    try: d = draft(json.load(open(sys.argv[1])), sys.argv[2] == "stretch")
-    except Impossible as e: print(e, file=sys.stderr); sys.exit(3)
+if __name__ == "__main__":                              # python -m vfp.tailor GARMENT.json loose|stretch|relaxed|strappy OUTDIR   (exit code 3: these measurements cannot be sewn, reason on stderr)
+    from vfp import strappy, tailor      # by name: this file runs as __main__, whose Impossible is a different class
+    try: g = json.load(open(sys.argv[1])); d = strappy.draft(g) if sys.argv[2] == "strappy" else tailor.draft(g, sys.argv[2] != "loose", sys.argv[2] == "relaxed")
+    except tailor.Impossible as e: print(e, file=sys.stderr); sys.exit(3)
     o = pathlib.Path(sys.argv[3]) / "pattern"; o.mkdir(parents=True, exist_ok=True); C.write_json(o / "teagan_panels.json", d)

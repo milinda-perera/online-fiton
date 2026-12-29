@@ -85,8 +85,9 @@ def crotch_level(mesh, y0, H):
             return float(y)
     return float(y0 + 0.47 * H)
 
-def measure(vertices, faces):
-    """Return dict name -> {value, unit, method, level_m}."""
+def measure(vertices, faces, hip_top=0.57):
+    """Return dict name -> {value, unit, method, level_m}. hip_top: where the search for the widest hips ends, as a share of the height;
+    lower for someone with a measured belly, whose underside would otherwise count as the hips."""
     mesh = trimesh.Trimesh(vertices, faces, process=False)
     y0, y1 = vertices[:, 1].min(), vertices[:, 1].max()
     H = y1 - y0
@@ -112,8 +113,8 @@ def measure(vertices, faces):
     v, lv = soft(ys, np.array([circumference(mesh, y) for y in ys]), "min")
     res["waist_circumference"] = dict(value=v, unit="m", level_m=lv, method="soft-min (tau 3 mm) torso loop perimeter in 0.58-0.68 stature")
     yc = crotch_level(mesh, y0, H)
-    ys = np.linspace(yc + 0.03 * H, y0 + 0.57 * H, 31)
+    ys = np.linspace(yc + 0.03 * H, y0 + hip_top * H, 31)
     v, lv = soft(ys, np.array([circumference(mesh, y) for y in ys]), "max")
     res["hip_circumference"] = dict(value=v, unit="m", level_m=lv,
-        method="soft-max (tau 3 mm) torso loop perimeter between crotch+0.03H and 0.57H", crotch_level_m=float(yc - y0))
+        method="soft-max (tau 3 mm) torso loop perimeter between crotch+0.03H and %.2fH" % hip_top, crotch_level_m=float(yc - y0))
     return res

@@ -3,8 +3,9 @@ import { h } from './lib.js';
 export const MEASURES = [      // key, name, how to measure, group (null = required), min, max in cm
   ['stature', 'Height', 'Stand without shoes, back against a wall. Measure from the floor to the top of your head.', '', 120, 230],
   ['chest_circumference', 'Chest / bust', 'Around the fullest part of the chest. Keep the tape level all the way round, arms relaxed.', '', 60, 160],
-  ['waist_circumference', 'Waist', 'Around the narrowest part of your middle. Breathe out normally and do not pull in.', '', 50, 160],
+  ['waist_circumference', 'Waist', 'Around the narrowest part of your middle, usually a little above the belly button. If you have no clear narrow part, measure level with the belly button. Breathe out normally and do not pull in.', '', 50, 160],
   ['hip_circumference', 'Hip', 'Around the widest part of the hips and bottom, feet together.', '', 60, 170],
+  ['belly_circumference', 'Belly', 'Around your middle, level with the belly button. Keep the tape level, breathe out normally and do not pull in.', 'Middle', 50, 180],
   ['neck_circumference', 'Neck', 'Around the middle of the neck, with one finger between tape and skin.', 'Upper body', 24, 60],
   ['shoulder_width', 'Shoulder width', 'Across the back, from the edge of one shoulder to the edge of the other. Ask someone to help.', 'Upper body', 28, 65],
   ['underbust_circumference', 'Underbust', 'Directly under the bust, tape level and snug.', 'Upper body', 50, 150],

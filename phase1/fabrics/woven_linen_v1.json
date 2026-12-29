@@ -1,0 +1,60 @@
+{
+ "schema_version": "1.0",
+ "name": "woven_linen_v1",
+ "label": "Linen",
+ "stretch": false,
+ "calibration": {
+  "status": "uncalibrated",
+  "method": null,
+  "note": "ESTIMATE: no measured linen was found. Between light cotton shirting and a measured 250 g/m2 plain cotton (34.3 and 18.7). Stretch stiffness is limited by what the solver can hold, not measured. Not checked against a real garment."
+ },
+ "sources": [
+  "Sanad 2013, PhD thesis, University of Leeds, etheses.whiterose.ac.uk/5046 (appendix A) fabric W5"
+ ],
+ "areal_density_kg_m2": 0.185,
+ "bending_rigidity_uNm": {
+  "length": 14.0,
+  "cross": 7.6
+ },
+ "solver_params": {
+  "style3d": {
+   "tri_aniso_ke": [
+    300.0,
+    300.0,
+    30.0
+   ],
+   "edge_aniso_ke": [
+    2.51e-06,
+    4.73e-06,
+    2.51e-06
+   ],
+   "contact": {
+    "ke": 10000.0,
+    "kd": 1.0,
+    "mu": 0.3
+   },
+   "iterations": 12,
+   "substeps": 20,
+   "dressing": [
+    3.0,
+    0,
+    60
+   ],
+   "frames": 150,
+   "fit_stage": {
+    "tri_aniso_ke": [
+     1000.0,
+     1000.0,
+     100.0
+    ],
+    "edge_aniso_ke": [
+     0.0001,
+     0.0001,
+     5e-05
+    ],
+    "mu": 0.02,
+    "frames": 240
+   }
+  }
+ }
+}

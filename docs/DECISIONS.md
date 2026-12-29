@@ -71,3 +71,47 @@
 - `wear_tests` keeps a copy of the size estimate, so later garment edits do not change old records. The estimate is stored without the simulation, and both are scored separately. A try-on of the same garment version that runs later is filled in by the worker.
 - Records are deleted with the person, the product or the shop. The CSV leaves out names, but it holds body measurements and notes.
 - Nothing in `advice.py` changes by itself: the limits are to be set by hand from the results.
+## 2026-12-29 Ten designs and researched fabrics
+- `phase1/designs/designs.json` (made by `build_designs.py`) holds ten garments with S, M, L. `published` lists the numbers taken from the source; all others are estimates. `missing` lists parts we cannot draft, such as collars and plackets. Creators open them with "Start from a design", which makes a draft product.
+- `phase1/fabrics/build_fabrics.py` makes eight fabric profiles from published weights and lab bending rigidity. Only the viscose is one measured fabric. The knits are scaled from a measured interlock, and the linen is an estimate because no measured linen was found. All stay `uncalibrated`.
+- The cloth mesh bends 2.7-3.0 times stiffer than the nominal solver value. The script corrects for this, and `phase1/tests/test_fabrics.py` checks that the cloth is within 5% of the lab value. The older profiles are not corrected.
+- Stretch stiffness is not from the lab: the solver cannot hold real values. Stretch limits are assumed.
+- New cut `relaxed` for knits worn with room (T-shirt, polo, sweatshirt): shaped like the loose cut, long sleeves allowed, usual room +8% of the chest. That number comes from three size-M products against the makers' own body chart.
+- Use the normal 15 mm mesh for no-stretch fabrics. With 25 mm the linen shirt was refused (1.5% of the cloth over the limit of 1%); at 15 mm the same pattern in the standard no-stretch fabric had 0.9%.
+## 2026-12-29 Strap top with cups, and a sturdier try-on queue
+- `phase0/vfp/strappy.py` is a separate cut (`sleeve = "straps"`): lower front, back, two cup pieces per side, two straps. The cup pieces are larger on the flat pattern than as worn, which gives them their round shape. Straps are set to the body, up to 8 cm shorter than their full length. Needed: chest, length, hem. Stretch fabric worn close only; no pattern upload.
+- The design `cup-cami` was drawn after a photo the user sent. Its sizes and its advice limits in `advice.py` are estimates. Not modelled: bodysuit closure, firm cup padding.
+- Seams of the cups are drawn as fine lines in the 3D view.
+- Without a graphics card the worker runs up to four try-ons at once when there is memory; with one they still run in turn (23 s on the card, about 9 minutes on the processor for one top).
+- Stopping the site no longer counts as a crash, and simulations end with the worker that started them (Linux `prctl`).
+- If try-ons take many minutes, check `prime-select query`: `intel` switches the NVIDIA card off. `sudo prime-select on-demand` turns it on.
+## 2026-12-29 Kinds of garment, queue and progress
+- `TYPES` in `services/api/app.py` lists the kinds that can be modelled, one per design. A kind sets the sleeve, the fabrics that can be used, the starting sketch and what must be measured (fitted and A-line dresses also need waist and hips). It is stored in `garments.category`. Older products get their kind from their sleeve (`type_of`).
+- A product with sizes cannot change between a strap top and a garment with sleeves: they are measured in different places.
+- `GET /v1/queue` lists all unfinished try-ons. Only the caller's own ones have details; a shop does not see that a customer is trying something on.
+- Progress is real: `run_newton.py` writes `<stage>.progress`, the worker turns it into `jobs.progress` (percent). Getting ready and making the 3D file count as 10% each.
+## 2026-12-29 Hair on the figure, same skin and posture
+- `phase1/viewer/look.js` draws hair (short, tied back or none, five colours) on the figure. Display only: no extra time for a try-on, and old results get it too. The choice (button Hair) stays in the visitor's browser. Data is made once by `build_look.py`; run it again if the body model changes.
+- Natural skin tones, a painted face and a painted base layer were tried and **removed** at the user's request: the skin stays plain and the body has no underwear. Still open before going public: the bare body.
+- Lowering the arms was tried and **not** adopted: the same T-shirt took 33 s (15 degrees) and 37 s (25 degrees) instead of 31 s, up to 4.5 mm of body came through the cloth instead of 0, and chest changed by 1.4 to 2 cm. One run each, on the graphics card.
+
+## Belly measurement (2026-12-29)
+- The waist is the narrowest place between 58 and 68% of the height, the same rule for everyone. On most women that is above the belly button, so nothing measured a belly. `belly_circumference` (optional) is the girth level with the belly button; its height comes from a fixed vertex (`NAVEL` in `anny_adapter.py`) that moves with the body.
+- Given a belly, the fit may use the two stomach controls (soft fat first, the round shape less), height counts four times, a woman's cup control stays near its middle, and a second starting shape is tried if the first is more than 1 cm off. The search for the hips then ends at 54% of the height, because the underside of a belly was taken for the hips. Without a belly nothing in the fit changes: bodies come out the same to within 0.001 mm.
+- The check before a simulation has a belly row for every body. Size advice uses the belly only when the person gave it. In advice the belly is taken 3% of the height below the waist: an estimate.
+- Limit of the body model: about 122 to 127 cm belly at 172 cm height and 115 cm hips. Beyond that the page says that the body does not match and that the try-ons should not be relied on.
+
+## Saved fits (2026-12-30)
+- One finished result per size and body, in the table `saved_fits`; the two 3D files are in `services/api/data/saved_fits/<fit id>/`. The user chose a local folder outside git; S3 is not built. Only `fits.py`, `db.py` (deleting) and `fit_file` in `app.py` touch these files.
+- `input_key` is a checksum of the size's measurements or pattern, the fabric profile, the sleeve, the body and `SIM_VERSION`. It replaces the garment version for deciding whether a result still holds, so editing one size keeps the fits of the others. Colour, print, title and price are not in it.
+- An outdated fit is deleted with the edit itself and made again only when someone asks. A failed simulation may be tried again.
+- Files are deleted after the commit that removes the row, whatever removed it. Results from `fit_previews` are taken over once, when the try-on worker starts.
+## Shop by who it is for, then by kind (2026-12-30)
+- `garments.audience` is men, women or unisex. `GROUPS` in `services/api/app.py` puts every kind of garment on one shelf (T-shirts, Shirts, Tops, Sweatshirts, Frocks); "Frocks" is the user's word. A new kind must be added to `GROUPS` (a test checks this); a new shelf also to `GROUPS` in `static/app.js`, for its place in the row.
+- Older products have no audience: it is taken from the design with the same title, else frocks and strap tops are women's and the rest unisex. Saving the details stores the answer.
+- Unisex garments are listed only under Unisex, not also under Men and Women. The audience does not affect the fit, so changing it keeps a product published and its saved fits.
+## Trembling cloth is not unfinished cloth (2026-12-30)
+- "No result: not converged" came from the speed of the single fastest point in the last instant (over 0.5 m/s). In close-fitting long sleeves 6 to 25 of 4,000 to 7,600 points shake in place where cloth lies folded, so the outcome was chance: the same try-on ended at 0.83 and at 2.46 m/s.
+- `run_newton.py` now stores how far each point got from its average place over the last 20 frames (`wander_m`). A fast point no longer refuses the result if 99.5% of the cloth stayed within 5 mm and no point went further than 15 mm (`only_trembles` in `metrics.py`). These two numbers are our choice, not calibrated.
+- The rules for "can be worn" (stretch and body coming through) did not change. Results that passed before are not affected, so `SIM_VERSION` stays 1.
+- Tried: the three failed sizes gave a result in all 5 full runs. Cloth stopped at frame 22 or 30 is still refused. Slowing the cloth down at the end did not stop the trembling and was not adopted.

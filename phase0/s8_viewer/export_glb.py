@@ -19,12 +19,16 @@ a, b_, c = uv[:, 0], uv[:, 1], uv[:, 2]; ab, bc, ca = (a + b_) / 2, (b_ + c) / 2
 kids = gf.reshape(-1, 4, 3); assert len(kids) == len(F) and all((kids[:, k, k] == F[:, k]).all() for k in range(3)) and (kids[:, 0, 1] == kids[:, 1, 0]).all() and (kids[:, 0, 2] == kids[:, 2, 0]).all(), "unexpected subdivision order"
 kuv = np.stack([np.stack(t, 1) for t in ((a, ab, ca), (ab, b_, bc), (ca, bc, c), (ab, bc, ca))], 1)      # corner UVs of the 4 children of every triangle
 panels = {}
-for name in ("front", "back", "sleeve_L", "sleeve_R"):
+for name in dict.fromkeys(g["panel_ids"].tolist()):
     m = pid == name; fi = kids[m].reshape(-1); t = kuv[m].reshape(-1, 2)
     _, first, inv = np.unique(np.c_[fi, np.round(t * 1e6)], axis=0, return_index=True, return_inverse=True); vi = fi[first]
     # normals come from the whole garment, so shading stays smooth across seams (trimesh flips v on export)
     panels[name] = trimesh.Trimesh(gv[vi], inv.reshape(-1, 3), vertex_normals=gar.vertex_normals[vi], process=False,
                                    visual=trimesh.visual.TextureVisuals(uv=np.c_[t[first, 0] + 0.5, 1 - t[first, 1]], material=cloth))
+# seams that shape a garment (cups) are drawn as a fine raised line; subdivided vertices of the simulated mesh keep their numbers
+o2n = r["old2new"]; line = [gv[o2n[[p[0] for p in s["vertex_pairs"]]]] + .0008 * gar.vertex_normals[o2n[[p[0] for p in s["vertex_pairs"]]]] for s in json.load(open(A/"garment/sewing.json"))["seams"] if s["name"].startswith(("under_", "cup_"))]
+if line:
+    tube = trimesh.util.concatenate([trimesh.creation.cylinder(radius=.0009, segment=[p, q], sections=6) for l in line for p, q in zip(l[:-1], l[1:])]); tube.visual = trimesh.visual.TextureVisuals(uv=np.zeros((len(tube.vertices), 2)), material=PBRMaterial(name="seam", baseColorFactor=[.05, .05, .05, 1.0], roughnessFactor=0.9, metallicFactor=0.0)); panels["seamlines"] = tube
 sc = trimesh.Scene(); sc.add_geometry(body, node_name="body", geom_name="body"); [sc.add_geometry(p, node_name="garment_" + n, geom_name="garment_" + n) for n, p in panels.items()]
 sc.metadata.update(dict(schema_version=C.SCHEMA_VERSION, units="m", up_axis="Y", forward_axis="+Z", handedness="right",
     body_model="anny 0.6.2", pattern_source="freesewing/teagan 4.10.2", solver=f"newton style3d ({run.get('device', 'cpu')}) frames={run['frames']}",

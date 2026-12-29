@@ -1,0 +1,46 @@
+{
+ "schema_version": "1.0",
+ "name": "knit_jersey_light_v1",
+ "label": "Cotton jersey, light",
+ "stretch": true,
+ "max_stretch": 0.25,
+ "fit": "relaxed",
+ "calibration": {
+  "status": "uncalibrated",
+  "method": null,
+  "note": "Weight: maker. Bending: estimated as 0.65 x a measured 197 g/m2 viscose interlock, the ratio measured between cotton jersey and cotton interlock. Stretch stiffness is limited by what the solver can hold, not measured. Not checked against a real garment."
+ },
+ "sources": [
+  "Sanad 2013, PhD thesis, University of Leeds, etheses.whiterose.ac.uk/5046 (appendix A) fabric K2",
+  "EJTA vol 1 no 2, 2020, table 4 (circular bend, relative to cotton interlock)",
+  "blankstyle.com spec sheet BC3001"
+ ],
+ "areal_density_kg_m2": 0.142,
+ "bending_rigidity_uNm": {
+  "length": 3.0,
+  "cross": 1.9
+ },
+ "solver_params": {
+  "style3d": {
+   "tri_aniso_ke": [
+    150.0,
+    150.0,
+    50.0
+   ],
+   "edge_aniso_ke": [
+    6.51e-07,
+    1.01e-06,
+    6.51e-07
+   ],
+   "contact": {
+    "ke": 10000.0,
+    "kd": 1.0,
+    "mu": 0.1
+   },
+   "iterations": 24,
+   "substeps": 20,
+   "frames": 120,
+   "particle_radius": 0.003
+  }
+ }
+}

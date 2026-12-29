@@ -4,6 +4,18 @@ import json, math, pathlib, sys
 import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "phase0"))
 from vfp import contracts as C, fitcheck as FC, panels as PN
+def strappy(D):
+    """A strap top is always drafted here, never uploaded: its outline is rebuilt from the measurements, so what is checked is what is sewn."""
+    from vfp import strappy as ST
+    R = ST.build(D, .015); P = R["panels"]; err = []; L = lambda n, i: FC._edge_len(P[n][1][i])
+    if R["missing"]: err.append("some panel edges could not be meshed")
+    if any(PN.triangle_quality(p[1], p[2])["degenerate"] for p in P.values()): err.append("mesh has zero-area triangles")
+    for s in R["seams"]:
+        a, b = ((q[0][0], [x[1] for x in q]) for q in zip(*s["pairs"])); x, y = L(*a), L(*b)
+        if not s["name"].startswith("strap") and abs(x - y) / max(x, y) > .30: err.append(f"{s['name'].replace('_', ' ')} seam: lengths differ by {abs(x - y) / max(x, y) * 100:.0f}%")
+    f = D["finished_m"]; cm = {k: round(v * 100, 1) for k, v in f.items()} | dict(armhole_depth=round(R["shape"]["A"] * 100, 1))
+    np.savez_compressed(out / "mesh.npz", **{f"{k}_{n}": p[i] for k, p in P.items() for n, i in (("vertices", 1), ("triangles", 2))})
+    return err, cm, dict(triangles=int(sum(len(p[2]) for p in P.values())), sha256=C.sha256(out / "mesh.npz"))
 pf, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); err, warn, cm, mesh = [], [], None, None
 # plausible finished-garment sizes (cm) for an adult T-shirt
 LIMITS = dict(chest=(60, 220), hem=(55, 300), length=(35, 135), sleeve_opening=(18, 90), neck_opening=(35, 120))
@@ -11,6 +23,7 @@ def finite(ps): return all(len(q) == 2 and all(isinstance(v, (int, float)) and m
 cut_tol = .12
 try:
     D = json.load(open(pf)); P = D["panels"]
+    if D.get("cut") == "strappy" and D.get("source", {}).get("name") == "vfp/strappy": err, cm, mesh = strappy(D); raise StopIteration
     if D.get("cut") == "fitted": LIMITS.update(chest=(45, 200), hem=(45, 300), sleeve_opening=(12, 90)); cut_tol = .30      # stretch cut: smaller than the body, and the cloth evens out the cap seam
     for k in ("front", "back", "sleeve"):
         if not 8 <= len(P[k]["outline_m"]) <= 20000 or not finite(P[k]["outline_m"]) or not finite(P[k]["points"].values()): raise ValueError(f"{k} panel has missing or out-of-range points")
@@ -37,5 +50,6 @@ try:
         warn.append(f"neck opening {cm['neck_opening']} cm may not pass over an adult head without a placket")
     np.savez_compressed(out / "mesh.npz", **{f"{k}_{n}": R[k][i] for k in ("front", "back", "sleeve") for n, i in (("vertices", 0), ("triangles", 2))})
     mesh = dict(triangles=int(sum(len(R[k][2]) for k in ("front", "back", "sleeve"))), sha256=C.sha256(out / "mesh.npz"))
+except StopIteration: pass
 except Exception as e: err.append("these sizes cannot be cut together: the outline of a piece crosses itself. Check the measurements for a typing mistake" if "invalid polygon" in str(e) else f"pattern geometry is not a usable T-shirt ({type(e).__name__}: {str(e)[:120]})")
 C.write_json(out / "report.json", dict(schema_version="1.0", ok=not err, errors=err, warnings=warn, garment_cm=cm, mesh=mesh, units="cm for garment_cm, metres in mesh.npz", pattern_sha256=C.sha256(pf), checked_at=C.now()))

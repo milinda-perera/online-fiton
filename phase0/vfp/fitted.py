@@ -63,7 +63,7 @@ def assemble(R, bv, bf, lm):
         return o
     G = AS.assemble(R, bv, bf, lm, place_sleeve=sleeve, x_side=lambda y: float(np.interp(y, ys, wt)))
     gate = FC.check(R, bv, bf, lm, G["y_hps"])
-    need = {k.split(" (")[0]: v["body_m"] / v["garment_m"] - 1 for k, v in gate["checks"].items() if v.get("applies") and k.split(" ")[0] in ("chest", "waist", "hip", "hem")}
+    need = {k.split(" (")[0]: v["body_m"] / v["garment_m"] - 1 for k, v in gate["checks"].items() if v.get("applies") and k.split(" ")[0] in ("chest", "waist", "belly", "hip", "hem")}
     b = a0[max(a0)]                                     # along the arm: compare the sleeve with the arm at the same place
     for n, t in (("upper arm", b + 0.03), ("elbow", arms[1].seg[0] - 0.02), ("cuff", b + L)):
         if b < t <= b + L + 1e-6 and (g := arms[1].girth(body, t)) > 0: need[n] = g / (2 * half(t - b)) - 1

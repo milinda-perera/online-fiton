@@ -1,0 +1,46 @@
+{
+ "schema_version": "1.0",
+ "name": "knit_fleece_v1",
+ "label": "Sweatshirt fleece",
+ "stretch": true,
+ "max_stretch": 0.25,
+ "fit": "relaxed",
+ "calibration": {
+  "status": "uncalibrated",
+  "method": null,
+  "note": "Weight: maker. Bending: estimated as 0.98 x the measured interlock; probably too soft, because the fleece in that study may have been thinner. Stretch stiffness is limited by what the solver can hold, not measured. Not checked against a real garment."
+ },
+ "sources": [
+  "Sanad 2013, PhD thesis, University of Leeds, etheses.whiterose.ac.uk/5046 (appendix A) fabric K2",
+  "EJTA vol 1 no 2, 2020, table 4 (circular bend, relative to cotton interlock)",
+  "Stanley/Stella data sheet STSU178"
+ ],
+ "areal_density_kg_m2": 0.35,
+ "bending_rigidity_uNm": {
+  "length": 4.5,
+  "cross": 2.9
+ },
+ "solver_params": {
+  "style3d": {
+   "tri_aniso_ke": [
+    150.0,
+    150.0,
+    50.0
+   ],
+   "edge_aniso_ke": [
+    9.97e-07,
+    1.51e-06,
+    9.97e-07
+   ],
+   "contact": {
+    "ke": 10000.0,
+    "kd": 1.0,
+    "mu": 0.1
+   },
+   "iterations": 24,
+   "substeps": 20,
+   "frames": 120,
+   "particle_radius": 0.003
+  }
+ }
+}

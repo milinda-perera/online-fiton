@@ -19,6 +19,13 @@ export const GARMENT = [
   ['neck_width', 'Neckline width', 'Straight across, between the two highest points of the shoulders.', 'Neckline', 12, 40],
   ['neck_depth', 'Front neckline depth', 'From the highest point of the shoulder straight down to the lowest point of the front neckline.', 'Neckline', 3, 30],
   ['back_neck_depth', 'Back neckline depth', 'The same at the back.', 'Neckline', 1, 25]];
+/** Strap tops have cups and straps instead of sleeves and a neckline. */
+export const STRAPS = [...['chest', 'length', 'hem', 'waist', 'waist_height', 'hip', 'hip_height'].map(k => GARMENT.find(m => m[0] === k)).map(m => m[0] === 'length' ? ['length', 'Length', 'From the top of the strap, where it lies on the shoulder, straight down to the hem.', '', 35, 130] : m[0] === 'chest' ? ['chest', 'Chest', `All the way round at the top of the side seam, not stretched. ${ROUND}`, '', 50, 200] : [m[0], m[1], m[2].replace('highest point of the shoulder', 'top of the strap'), ...m.slice(3)]),
+  ['underbust_depth', 'Shoulder to cup seam', 'From the top of the strap straight down to the lowest point of the seam under the cup.', 'Cups and straps', 18, 40],
+  ['strap_length', 'Strap length', 'From the cup over the shoulder to the back, with the strap at its longest.', 'Cups and straps', 25, 70]];
+/** A sample size made wider or narrower to a given chest; heights stay. */
+export const scaled = (shape, chest) => Object.fromEntries(Object.entries(shape ?? {}).map(([k, v]) => [k, chest && ['chest', 'waist', 'hip', 'hem', 'upper_sleeve', 'shoulder_width'].includes(k) ? v * chest / shape.chest : v]));
+export const itemsFor = sleeve => sleeve === 'straps' ? STRAPS : GARMENT;
 const HINT = { chest: 110, length: 66, shoulder_width: 45, sleeve_length: 22 }, TIGHT = { chest: 88, length: 64, shoulder_width: 33, sleeve_length: 24 };
 /** What the pattern will use: given sizes in cm, and typical ones for the rest. */
 export function complete(given, stretch, long) {
@@ -29,6 +36,7 @@ export function complete(given, stretch, long) {
 let n = 0;
 /** g: measurements in cm. marks: true draws the measuring lines; highlight one with .focusMark(key). */
 export function garmentDrawing({ g: given = {}, colour = '#e9efec', sleeve = 'short', stretch = false, print = null, printUrl = null, marks = false, label = 'Garment', back = false } = {}) {
+  if (sleeve === 'straps') return strapDrawing({ given, colour, marks, label, print, printUrl, back });
   const G = complete(given, stretch, sleeve === 'long'), c = G.chest / 4, m = G.hem / 4, L = Math.max(G.length, G.armhole_depth + 6), sh = G.shoulder_width / 2, nk = Math.min(G.neck_width / 2, sh - 1), fd = G.neck_depth, bd = G.back_neck_depth, nd = back ? bd : fd, A = G.armhole_depth, drop = .235 * (sh - nk), SL = G.sleeve_length;
   const ang = (SL > 38 ? 62 : 40) * Math.PI / 180, dx = Math.cos(ang), dy = Math.sin(ang), P = (x, y) => `${x.toFixed(2)} ${y.toFixed(2)}`, U = [c, A], C2 = [sh + dx * SL, drop + dy * SL], C1 = [C2[0] - dy * G.cuff / 2, C2[1] + dx * G.cuff / 2];      // underarm, outer cuff, inner cuff
   // the side seam: a smooth line through chest, waist, hips and hem
@@ -54,6 +62,32 @@ export function garmentDrawing({ g: given = {}, colour = '#e9efec', sleeve = 'sh
     svg.focusMark = k => { svg.querySelectorAll('.mark').forEach(e => e.remove()); GARMENT.forEach(([key, , , group], i) => {
       if (group && key !== k) return; const [a, b] = M[key], w = Math.atan2(b[1] - a[1], b[0] - a[0]), z = [-Math.sin(w) * 1.3, Math.cos(w) * 1.3], f = frac[key] ?? .5, o = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], r = bottom > 90 ? 3.2 : 2.6;
       const e = s('g', { class: 'mark' + (key === k ? ' on' : ''), 'data-k': key }, s('path', { d: `M${P(...a)} L${P(...b)} M${P(a[0] - z[0], a[1] - z[1])} L${P(a[0] + z[0], a[1] + z[1])} M${P(b[0] - z[0], b[1] - z[1])} L${P(b[0] + z[0], b[1] + z[1])}` }), s('circle', { cx: o[0], cy: o[1], r }), Object.assign(s('text', { x: o[0], y: o[1] + r * .42, 'text-anchor': 'middle', 'font-size': r * 1.25 }), { textContent: String.fromCharCode(65 + i) })); svg.append(e); });
+      const on = svg.querySelector('.mark.on'); if (on) svg.append(on); };
+    svg.focusMark(null);
+  }
+  return svg;
+}
+/** The same for a strap top: shape rules of phase0/vfp/strappy.py. */
+function strapDrawing({ given, colour, marks, label, print, printUrl, back }) {
+  const G = { chest: 73, length: 52, ...Object.fromEntries(Object.entries(given || {}).filter(([, v]) => v > 0)) }; G.hem ??= G.chest; G.underbust_depth ??= 26.2 * Math.sqrt(G.chest / 73); const k = G.underbust_depth / 26.2; G.strap_length ??= 42 * k; if (G.waist) G.waist_height ??= Math.max(31 * k, G.underbust_depth + 3.5); if (G.hip) G.hip_height ??= (G.waist_height ?? 31) + 23;
+  const c = G.chest / 4, m = G.hem / 4, x = .118 * G.chest, t = 13.5 * k, v = 20.5 * k, A = 19.5 * k, S = 23.2 * k, L = Math.max(G.length, G.underbust_depth + 6), P = (a, b) => `${a.toFixed(2)} ${b.toFixed(2)}`, id = 'g' + ++n;
+  const rows = [[c, A], ...['waist', 'hip'].filter(q => G[q] && G[q + '_height'] > A && G[q + '_height'] < L).map(q => [G[q] / 4, G[q + '_height']]), [m, L]].sort((a, b) => a[1] - b[1]), at = y => { const i = Math.max(1, rows.findIndex(r => r[1] >= y)), a = rows[i - 1], b = rows[i] ?? rows.at(-1); return a[0] + (b[0] - a[0]) * Math.min(1, Math.max(0, (y - a[1]) / (b[1] - a[1] || 1))); };
+  const edge = (f, rs) => rs.slice(1).map((r, i) => { const a = rs[i], d = (r[1] - a[1]) / 2; return `C${P(f * a[0], a[1] + d)} ${P(f * r[0], r[1] - d)} ${P(f * r[0], r[1])}`; }).join(' '), low = `${edge(1, rows)} L${P(-m, L)} ${edge(-1, [...rows].reverse())}`, sx = at(S), u = (8 * G.underbust_depth - v - 1.2 - S) / 6;
+  const topL = `C${P(-(c - 4.5), A - .4)} ${P(-(x + 2.2), t + 3.8 * k)} ${P(-(x + 1.2), t)} L${P(-x, t)} C${P(-(x - 3), t + 1.2 * k)} ${P(-3.6, v - 4.2 * k)} ${P(0, v)}`, topR = `C${P(3.6, v - 4.2 * k)} ${P(x - 3, t + 1.2 * k)} ${P(x, t)} L${P(x + 1.2, t)} C${P(x + 2.2, t + 3.8 * k)} ${P(c - 4.5, A - .4)} ${P(c, A)}`;
+  const behind = `M${P(-c, A)} C${P(-c * .7, A + .8)} ${P(-c * .3, A + 1.4)} ${P(0, A + 1.4)} C${P(c * .3, A + 1.4)} ${P(c * .7, A + .8)} ${P(c, A)}`, d = back ? `${behind} ${low} Z` : `M${P(-c, A)} ${topL} ${topR} ${low} Z`;
+  const dark = parseInt(colour.slice(1, 3), 16) * .3 + parseInt(colour.slice(3, 5), 16) * .59 + parseInt(colour.slice(5, 7), 16) * .11 < 70, line = dark ? '#ffffff66' : '#00000055', wide = Math.max(m, ...rows.map(r => r[0])) + (marks ? 9 : 4), seam = q => s('path', { d: q, stroke: line, 'stroke-width': .35, fill: 'none' });
+  const svg = s('svg', { viewBox: `${-wide} -4 ${2 * wide} ${L + (marks ? 12 : 8)}`, role: 'img', 'aria-label': label, class: 'garment' }, s('defs', {}, s('clipPath', { id }, s('path', { d }))));
+  for (const f of [1, -1]) svg.append(s('path', { d: `M${P(f * (x + .6), back ? A + 1 : t + .2)} L${P(f * (x + .3), 0)}`, stroke: '#0003', 'stroke-width': 1.5 }), s('path', { d: `M${P(f * (x + .6), back ? A + 1 : t + .2)} L${P(f * (x + .3), 0)}`, stroke: colour, 'stroke-width': 1.1 }));
+  if (!back) svg.append(s('path', { d: `${behind} L${P(0, v + 1)} Z`, fill: colour, opacity: .55 }));
+  svg.append(s('path', { d, fill: colour, stroke: dark ? '#0004' : '#0003', 'stroke-width': .35, 'stroke-linejoin': 'round' }));
+  if (print && printUrl && (print.side === 'back') === back) svg.append(s('image', { href: printUrl, x: print.x_cm - print.width_cm / 2, y: (back ? A + 1.4 : v + 1.2) + print.top_cm, width: print.width_cm, height: 60, preserveAspectRatio: 'xMidYMin meet', 'clip-path': `url(#${id})` }));
+  if (!back) for (const f of [1, -1]) svg.append(seam(`M${P(0, v + 1.2)} C${P(f * .22 * sx, u)} ${P(f * .7 * sx, u)} ${P(f * sx, S)}`), seam(`M${P(f * x, t)} L${P(f * (x + .4), G.underbust_depth - .2)}`));
+  svg.append(seam(`M${P(-m + .3, L - 1.5)} L${P(m - .3, L - 1.5)}`));
+  if (marks) {
+    const wh = Math.min(G.waist_height ?? 31, L - 4), hh = Math.min(G.hip_height ?? 54, L - 2), M = { chest: [[-c, A], [c, A]], length: [[-x - 3, 0], [-x - 3, L]], hem: [[-m, L + 3], [m, L + 3]], waist: [[-at(wh), wh], [at(wh), wh]], waist_height: [[3, 0], [3, wh]], hip: [[-at(hh), hh], [at(hh), hh]], hip_height: [[0, 0], [0, hh]], underbust_depth: [[x + 3, 0], [x + 3, G.underbust_depth]], strap_length: [[x + 2, t], [x + 2, -2]] };
+    svg.focusMark = key => { svg.querySelectorAll('.mark').forEach(e => e.remove()); STRAPS.forEach(([q, , , group], i) => {
+      if (group && q !== key) return; const [a, b] = M[q], w = Math.atan2(b[1] - a[1], b[0] - a[0]), z = [-Math.sin(w) * 1.3, Math.cos(w) * 1.3], f = q === 'chest' ? .8 : q === 'length' ? .7 : .5, o = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], r = 2.2;
+      svg.append(s('g', { class: 'mark' + (q === key ? ' on' : ''), 'data-k': q }, s('path', { d: `M${P(...a)} L${P(...b)} M${P(a[0] - z[0], a[1] - z[1])} L${P(a[0] + z[0], a[1] + z[1])} M${P(b[0] - z[0], b[1] - z[1])} L${P(b[0] + z[0], b[1] + z[1])}` }), s('circle', { cx: o[0], cy: o[1], r }), Object.assign(s('text', { x: o[0], y: o[1] + r * .42, 'text-anchor': 'middle', 'font-size': r * 1.25 }), { textContent: String.fromCharCode(65 + i) }))); });
       const on = svg.querySelector('.mark.on'); if (on) svg.append(on); };
     svg.focusMark(null);
   }

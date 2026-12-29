@@ -14,10 +14,12 @@ LOCAL_FOR_TARGET = {"chest_circumference": "measure-bust-circ-incr",
                     "hip_circumference": "measure-hips-circ-incr"}
 
 
+NAVEL = 4105                       # vertex in the middle of the belly button; it moves with the body, so the belly is measured at the right height on everyone
+
 class AnnyAdapter:
     name = "anny"
     PARAMS = ["gender", "age", "muscle", "weight", "height", "proportions", "cupsize", "firmness"]
-    OPTIONAL = ("underbust_circumference", "shoulder_width", "upper_arm_circumference", "neck_circumference", "back_length", "arm_length", "wrist_circumference", "inseam", "thigh_circumference", "calf_circumference")      # extra shape measurements a person may give
+    OPTIONAL = ("belly_circumference", "underbust_circumference", "shoulder_width", "upper_arm_circumference", "neck_circumference", "back_length", "arm_length", "wrist_circumference", "inseam", "thigh_circumference", "calf_circumference")      # extra shape measurements a person may give
 
     def __init__(self):
         self.model = anny.Anny(local_changes="default", phenotypes="all").to(dtype=torch.float32)
@@ -51,7 +53,7 @@ class AnnyAdapter:
         pick = {"shoulder_L": "upperarm01.L", "elbow_L": "lowerarm01.L", "wrist_L": "wrist.L",
                 "shoulder_R": "upperarm01.R", "elbow_R": "lowerarm01.R", "wrist_R": "wrist.R",
                 "waist_back": "spine03", "neck_base": "neck01", "head": "head", "pelvis": "root"}
-        return {k: L[b].tolist() for k, b in pick.items()}
+        return {k: L[b].tolist() for k, b in pick.items()} | dict(navel=[0.0, float(v[NAVEL, 1] - v[:, 1].min()), float(v[NAVEL, 2])])
 
     def _solve(self, targets, weights, base, keys, lo, hi, maxiter, reg=None):
         """Bounded least squares on `keys`; residuals in cm, plus optional regularisation residuals."""
@@ -97,18 +99,19 @@ class AnnyAdapter:
             x, r = xn, rn; hist.append(float((r ** 2).sum()))
         return build(x), hist
 
-    def measure_all(self, params, extra=()):
+    def measure_all(self, params, extra=(), hip_top=.57):
         """Mesh measurements, plus the optional ones asked for. shoulder_width = distance between the outer sides of the upper arms at the
         shoulder joints (joint distance + one upper-arm thickness), close to a tape across the back from shoulder tip to shoulder tip."""
         import trimesh
         from .fitcheck import _arm_circumference
-        v = self.generate(params); m = M.measure(v, self._faces)
+        v = self.generate(params); m = M.measure(v, self._faces, hip_top)
         if not extra: return m
         t = trimesh.Trimesh(v, self._faces, process=False); lm = {k: np.array(x) for k, x in self.landmarks(params).items()}
         add = lambda k, x, how: m.__setitem__(k, dict(value=float(x), unit="m", method=how))
         arm = np.mean([_arm_circumference(t, lm["shoulder_" + s], lm["elbow_" + s], [0.12]) for s in "LR"])
         add("upper_arm_circumference", arm, "arm perimeter 12 cm below the shoulder joint"); add("shoulder_width", lm["shoulder_L"][0] - lm["shoulder_R"][0] + arm / np.pi, "joint distance + upper arm thickness")
         H = m["stature"]["value"]; yc = m["hip_circumference"]["crotch_level_m"]
+        if "belly_circumference" in extra: y = float(v[NAVEL, 1]); add("belly_circumference", M.circumference(t, y, hull=True), "torso perimeter level with the belly button, tape spanning hollows"); m["belly_circumference"]["level_m"] = y
         if "neck_circumference" in extra:
             loops = [_arm_circumference(t, lm["neck_base"], lm["head"], [f * np.linalg.norm(lm["head"] - lm["neck_base"])]) for f in (.2, .3, .4, .5)]; add("neck_circumference", min([x for x in loops if x > 0] or [np.nan]), "smallest perimeter square to the neck, below the jaw")
         if "back_length" in extra: add("back_length", lm["neck_base"][1] - lm["waist_back"][1] + .015, "neck base joint to waist joint, plus 1.5 cm for the curve of the back")
@@ -137,14 +140,20 @@ class AnnyAdapter:
         return best[1]
 
     def _fit_goal(self, targets, goal, gender, iters):
+        """One fit; with a belly that is hard to reach, a second one from another starting shape, and the better of the two."""
+        r = self._fit_from(targets, goal, gender, iters, True); miss = lambda r: sum((r[1][k]["value"] - goal[k]) ** 2 * (16 if k == "stature" else 1) for k in goal)
+        if "belly_circumference" not in goal or max(abs(r[1][k]["value"] - goal[k]) for k in goal) < .01: return r
+        return min(r, self._fit_from(targets, goal, gender, iters, False), key=miss)
+
+    def _fit_from(self, targets, goal, gender, iters, round_belly):
         g = float(gender)
-        extra = [k for k in goal if k in self.OPTIONAL]; names = list(goal); hist = []
+        extra = [k for k in goal if k in self.OPTIONAL]; names = list(goal); hist = []; top = .54 if "belly_circumference" in goal else .57
         base = dict({k: 0.5 for k in self.PARAMS}, gender=g, proportions=0.7, firmness=0.65)
         lo_w, hi_w = 0.0, 1.0                              # overall build: the weight whose waist + hip are closest at the right height
         for _ in range(6):
             p = dict(base, weight=(lo_w + hi_w) / 2)
             for _ in range(2):
-                m = self.measure_all(p); p["height"] = float(np.clip(p["height"] + (goal["stature"] - m["stature"]["value"]) / 0.9, 0, 1))
+                m = self.measure_all(p, hip_top=top); p["height"] = float(np.clip(p["height"] + (goal["stature"] - m["stature"]["value"]) / 0.9, 0, 1))
             if sum(m[k]["value"] - goal[k] for k in ("waist_circumference", "hip_circumference")) > 0: hi_w = p["weight"]
             else: lo_w = p["weight"]
         base = p; L = LOCAL_PREFIX
@@ -153,15 +162,19 @@ class AnnyAdapter:
                L + "measure-underbust-circ-incr": (-1, 1, 1), L + "torso-scale-horiz-incr": (-1, 1, 1.5), L + "torso-scale-depth-incr": (-1, 1, 1.5), L + "stomach-tone-incr": (-1, 1, 1.5)}
         if g > 0.5:                                        # a bigger bust-underbust difference means a fuller bust, not a wider back
             ctl["cupsize"] = (0.0, 1.0, .15); ctl[L + "measure-bust-circ-incr"] = (-1, 1, 8); ctl[L + "torso-scale-horiz-incr"] = ctl[L + "torso-scale-depth-incr"] = (-1, 1, 5)
+        if "belly_circumference" in goal and g > .5: ctl["cupsize"] = (.48, 1.0, .15)      # a big belly must not be paid for with the bust
+        if "belly_circumference" in goal: ctl.update({L + "stomach-pregnant-incr": (-1, 1, 1.5), L + "stomach-tone-incr": (-1, 1, .3)})      # a belly of its own, apart from the waist above it
         if "shoulder_width" in goal: ctl[L + "measure-shoulder-dist-incr"] = (-1, 1, .3)
         if "upper_arm_circumference" in goal: ctl[L + "measure-upperarm-circ-incr"] = (-1, 1, .3)
         for k, c in dict(neck_circumference="neck-circ", back_length="napetowaist-dist", arm_length=("upperarm-length", "lowerarm-length"), wrist_circumference="wrist-circ", inseam=("upperleg-height", "lowerleg-height"), thigh_circumference="thigh-circ", calf_circumference="calf-circ").items():
             if k in goal: ctl.update({f"{L}measure-{x}-incr": (-1, 1, .3) for x in ([c] if isinstance(c, str) else c)})
         have = set(self.model.local_change_labels); keys = [k for k in ctl if not k.startswith(L) or k[len(L):] in have]
         lo, hi, w = (np.array([ctl[k][i] for k in keys], float) for i in range(3)); x0 = np.array([base.get(k, 0.0) for k in keys]); x = np.clip(x0, lo, hi); R = np.diag(0.0015 * w)
+        W = np.array([4.0 if top < .57 and k == "stature" else 1.0 for k in names])      # a belly that is too big for this body model must not be bought with extra height
+        if top < .57 and round_belly: x[keys.index(L + "stomach-pregnant-incr")] = np.clip((goal["belly_circumference"] - goal["waist_circumference"] - .05) / .12, -.5, .9)      # start with about the right belly
         put = lambda x: dict(base, **{k: float(v) for k, v in zip(keys, x)})
         def err(x):
-            m = self.measure_all(put(x), extra); return np.nan_to_num(np.array([m[k]["value"] - goal[k] for k in names]), nan=1.0)
+            m = self.measure_all(put(x), extra, top); return np.nan_to_num(np.array([m[k]["value"] - goal[k] for k in names]), nan=1.0) * W
         cost = lambda r, x: float(r @ r + ((R @ (x - x0)) ** 2).sum())
         def jac(x, r):
             J = np.zeros((len(r), len(x)))
@@ -185,7 +198,7 @@ class AnnyAdapter:
                 if fresh: break
                 J = jac(x, r); fresh = True; continue      # the running estimate went stale: measure again once
             s = xn - x; J += np.outer(rn - r - J @ s, s) / (s @ s); x, r = xn, rn; fresh = False; hist.append(float(r @ r))
-        p = put(x); m = self.measure_all(p, self.OPTIONAL); return p, m, {k: float(m[k]["value"] - targets[k]) for k in targets}, hist
+        p = put(x); m = self.measure_all(p, self.OPTIONAL, top); return p, m, {k: float(m[k]["value"] - targets[k]) for k in targets}, hist
 
     def fit_measurements(self, targets, weights=None, free=("weight", "height", "proportions", "muscle"),
                          init=None, maxiter=60, local_reg_cm=0.3):

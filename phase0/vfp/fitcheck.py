@@ -42,12 +42,13 @@ def check(R, body_v, body_f, landmarks, y_hps):
     """R: panels.build_tshirt() result (needs R['panels_json'] and R['edges']); returns a JSON-able dict."""
     P = R["panels_json"]["panels"]; fo, bo = np.array(P["front"]["outline_m"]), np.array(P["back"]["outline_m"])
     body = trimesh.Trimesh(body_v, body_f, process=False); H = body_v[:, 1].max()
-    bm = M.measure(body_v, body_f)
+    bm = M.measure(body_v, body_f, .54 if "navel" in landmarks else .57)      # the belly has its own row, so its underside must not count as hips
     underarm_p = P["front"]["points"]["armhole"][1]; hem_p = P["front"]["points"]["hem"][1]
     armpit_Y = M.armpit_level(body, 0.0, H)                    # body: where the arms join the torso
     chest_p = max(underarm_p + 0.01, y_hps - (armpit_Y - 0.01))  # never slice through the arms
     rows = {"chest (below underarm/armpit)": chest_p,
             "waist (body waist level)": y_hps - bm["waist_circumference"]["level_m"],
+            **({"belly (body belly button level)": y_hps - landmarks["navel"][1]} if "navel" in landmarks else {}),      # the waist is the narrowest place, so it says nothing about a belly below it
             "hip (body hip level)": y_hps - bm["hip_circumference"]["level_m"],
             "hem (1 cm above garment hem)": hem_p - 0.01}
     checks = {}

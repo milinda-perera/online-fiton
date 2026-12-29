@@ -3,6 +3,7 @@
 usage: fit.py REQUEST.json --size S|M|L|XL|all [--fabric FILE] [--out DIR] [--frames 240]"""
 import argparse, contextlib, io, json, os, runpy, shutil, subprocess, sys, pathlib, time, traceback
 import jsonschema
+if os.environ.get("VFP_DIE_WITH_PARENT"): import ctypes; ctypes.CDLL(None).prctl(1, 9)      # Linux: a simulation whose worker is gone would only waste time and write into the folder of the next one
 ROOT = pathlib.Path(__file__).resolve().parents[1]; P0 = ROOT / "phase0"; P1 = ROOT / "phase1"
 PY = str(P0 / ".venv/bin/python"); CLEARLY_BIGGER = 0.05   # if the flat garment exceeds the body by this much (m) everywhere, 'overstretched' means the cloth got caught, not that it is too small
 MAX_STRETCHED_AREA = 0.01   # non-stretch: at most 1% of the cloth area may be stretched by more than 3%

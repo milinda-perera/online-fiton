@@ -1,0 +1,45 @@
+{
+ "schema_version": "1.0",
+ "name": "knit_compression_v1",
+ "label": "Sports compression knit",
+ "stretch": true,
+ "max_stretch": 0.5,
+ "fit": "close",
+ "calibration": {
+  "status": "uncalibrated",
+  "method": null,
+  "note": "Weight: maker (87/13 polyester/spandex). Bending: that of the measured interlock, for lack of a measurement. Stretch limit assumed. Stretch stiffness is limited by what the solver can hold, not measured. Not checked against a real garment."
+ },
+ "sources": [
+  "Sanad 2013, PhD thesis, University of Leeds, etheses.whiterose.ac.uk/5046 (appendix A) fabric K2",
+  "blankstyle.com spec sheet ST120LS"
+ ],
+ "areal_density_kg_m2": 0.173,
+ "bending_rigidity_uNm": {
+  "length": 4.6,
+  "cross": 2.9
+ },
+ "solver_params": {
+  "style3d": {
+   "tri_aniso_ke": [
+    150.0,
+    150.0,
+    50.0
+   ],
+   "edge_aniso_ke": [
+    9.92e-07,
+    1.54e-06,
+    9.92e-07
+   ],
+   "contact": {
+    "ke": 10000.0,
+    "kd": 1.0,
+    "mu": 0.1
+   },
+   "iterations": 24,
+   "substeps": 20,
+   "frames": 120,
+   "particle_radius": 0.003
+  }
+ }
+}

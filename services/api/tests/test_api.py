@@ -97,8 +97,8 @@ def test_preview(c, monkeypatch):
     assert "artifacts" not in c.get(f"{v}/size_{z['id']}/fit_report.json", headers=h).json()
     for bad in (f"size_{z['id']}/secret.txt", f"size_{z['id']}/..%2f..%2fchart.json", "..%2f..%2f..%2fdev.db"): assert c.get(f"{v}/{bad}", headers=h).status_code == 404
     assert c.get(f"{v}/size_{z['id']}/fitted/fit_phase0.glb", headers=other).status_code == 404 and c.get(v + "/summary.json").status_code == 401
-    assert c.delete(f"{u}/sizes/{z['id']}", headers=h).status_code == 200             # an edit hides old results
-    assert c.get(v + "/summary.json", headers=h).status_code == 404 and not any(x["fit"] for x in c.get(u, headers=h).json()["sizes"])
+    assert c.delete(f"{u}/sizes/{z['id']}", headers=h).status_code == 200             # its results go; those of the other size stay
+    assert c.get(f"{v}/size_{z['id']}/fitted/fit_phase0.glb", headers=h).status_code == 404 and [set(x["fit"]) for x in c.get(u, headers=h).json()["sizes"]] == [{"male", "female"}]
 def test_preview_stops_after_edit_and_reports_crash(c, monkeypatch):
     _, h = shop(c); p = product(c, h, ("S", "M", "L")); u = f"/v1/products/{p['id']}"; check(c, h, p); seen = []; f = fake_fit(seen)
     def edit(*a): c.patch(u, json=dict(fabric="woven_nonstretch_v0"), headers=h) if not seen else None; return f(*a)

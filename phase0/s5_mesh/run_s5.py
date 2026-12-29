@@ -5,9 +5,13 @@ A = pathlib.Path(os.environ.get("VFP_ARTIFACTS") or pathlib.Path(__file__).resol
 H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.025
 body = np.load(A/"body/body_fitted.npz"); bv, bf = body["vertices"].astype(np.float64), body["faces"]
 meta = json.load(open(A/"body/body_fitted.meta.json")); lm = {k: np.array(v) for k, v in meta["landmarks_m"].items()}
-t=time.time(); R = PN.build_tshirt(A/"pattern/teagan_panels.json", h=H); t1=time.time()-t
+t=time.time(); D = json.load(open(A/"pattern/teagan_panels.json")); strappy = D.get("cut") == "strappy"
+if strappy: from vfp import strappy as ST; R = ST.build(D, H); R["panels_json"] = D
+else: R = PN.build_tshirt(A/"pattern/teagan_panels.json", h=H)
+t1=time.time()-t
 fitted = R["panels_json"].get("cut") == "fitted"; t=time.time()
-if fitted:
+if strappy: G, gate, need = ST.assemble(R, bv, bf, lm)
+elif fitted:
     from vfp import fitted as FT
     G, gate, need = FT.assemble(R, bv, bf, lm)
 elif R["panels_json"].get("cut") == "tailored":      # any width and shape: every row of the panel goes half way round the body
@@ -29,7 +33,7 @@ np.savez_compressed(out/"tshirt_M_mesh.npz", positions=pos.astype(np.float32), r
 sew = dict(schema_version="1.0", garment_id="tshirt_teagan_phase0", units="m", construction_source=R["panels_json"]["source"],
            mesh_file="tshirt_M_mesh.npz", mesh_sha256=C.sha256(out/"tshirt_M_mesh.npz"), panel_offsets=G["offsets"],
            seams=[dict(name=s["name"], vertex_pairs=[[int(a),int(b)] for a,b in s["pairs"]]) for s in G["seams"]],
-           mesh_stats=dict(h_target_m=H, **{k: PN.triangle_quality(R[k][0], R[k][2]) for k in ("front","back","sleeve")}),
+           mesh_stats=dict(h_target_m=H, **({k: PN.triangle_quality(p[1], p[2]) for k, p in R["panels"].items()} if strappy else {k: PN.triangle_quality(R[k][0], R[k][2]) for k in ("front","back","sleeve")})),
            coordinate_system=C.COORD)
 C.write_json(out/"sewing.json", sew)
 mat = dict(schema_version="1.0", name="cotton_jersey_UNCALIBRATED", areal_density_kg_m2=0.18, stretch_stiffness="solver-neutral placeholder",
@@ -37,7 +41,7 @@ mat = dict(schema_version="1.0", name="cotton_jersey_UNCALIBRATED", areal_densit
 C.write_json(out/"material.json", mat)
 trimesh.Trimesh(pos, G["triangles"], process=False).export(out/"tshirt_initial.glb")
 from vfp import fitcheck as FC
-gate = dict(gate, stretch_needed=need) if fitted else FC.check(R, bv, bf, meta["landmarks_m"], G["y_hps"])
+gate = dict(gate, stretch_needed=need) if fitted or strappy else FC.check(R, bv, bf, meta["landmarks_m"], G["y_hps"])
 C.write_json(out/"fit_check.json", dict(schema_version="1.0", units="m", **gate))
 print("fit check: fits=%s min ease %s cm (%s)" % (gate["fits"], None if gate["min_ease_m"] is None else round(gate["min_ease_m"]*100, 1), gate["limiting"]))
 print("wrote", out)

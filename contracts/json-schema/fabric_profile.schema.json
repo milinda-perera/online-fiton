@@ -10,6 +10,27 @@
   "solver_params"
  ],
  "properties": {
+  "label": {
+   "type": "string",
+   "description": "name shown to people"
+  },
+  "fit": {
+   "enum": [
+    "close",
+    "relaxed"
+   ],
+   "description": "stretch fabrics: close = cut smaller than the body, relaxed = cut larger, like T-shirts and sweatshirts"
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "bending_rigidity_uNm": {
+   "type": "object",
+   "description": "as a laboratory reports it; solver_params hold the converted values"
+  },
   "schema_version": {
    "const": "1.0"
   },

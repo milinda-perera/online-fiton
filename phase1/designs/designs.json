@@ -1,0 +1,870 @@
+{
+ "schema_version": "1.0",
+ "units": "cm",
+ "designs": [
+  {
+   "key": "classic-tee",
+   "title": "Classic crew-neck T-shirt",
+   "who": "unisex",
+   "fabric": "knit_jersey_light_v1",
+   "sleeve": "short",
+   "colour": [
+    "Washed blue",
+    "#5b7c99"
+   ],
+   "description": "Straight everyday T-shirt in light cotton jersey.",
+   "like": "Bella+Canvas 3001",
+   "sizes": {
+    "XS": {
+     "chest": 83.8,
+     "length": 68.6,
+     "shoulder_width": 39,
+     "sleeve_length": 20.3,
+     "hem": 83.8
+    },
+    "S": {
+     "chest": 91.4,
+     "length": 71.1,
+     "shoulder_width": 42,
+     "sleeve_length": 21.0,
+     "hem": 91.4
+    },
+    "M": {
+     "chest": 101.6,
+     "length": 73.7,
+     "shoulder_width": 45,
+     "sleeve_length": 21.9,
+     "hem": 101.6
+    },
+    "L": {
+     "chest": 111.8,
+     "length": 76.2,
+     "shoulder_width": 49,
+     "sleeve_length": 24.1,
+     "hem": 111.8
+    },
+    "XL": {
+     "chest": 122.0,
+     "length": 78.7,
+     "shoulder_width": 53,
+     "sleeve_length": 24.4,
+     "hem": 122.0
+    },
+    "2XL": {
+     "chest": 132.0,
+     "length": 81.3,
+     "shoulder_width": 57,
+     "sleeve_length": 26.0,
+     "hem": 132.0
+    },
+    "3XL": {
+     "chest": 142.2,
+     "length": 83.8,
+     "shoulder_width": 61,
+     "sleeve_length": 27.4,
+     "hem": 142.2
+    },
+    "4XL": {
+     "chest": 152.4,
+     "length": 86.4,
+     "shoulder_width": 64,
+     "sleeve_length": 27.9,
+     "hem": 152.4
+    },
+    "5XL": {
+     "chest": 162.6,
+     "length": 88.9,
+     "shoulder_width": 67,
+     "sleeve_length": 28.4,
+     "hem": 162.6
+    }
+   },
+   "published": [
+    "chest",
+    "length",
+    "sleeve_length (XS to 3XL, from a reseller's guide)"
+   ],
+   "missing": [
+    "neck rib"
+   ],
+   "source": [
+    "https://www.blankstyle.com/files/specs/492/SpecSheetMeasurements_BC3001.pdf",
+    "https://www.bluecotton.com/blog/?p=8577"
+   ]
+  },
+  {
+   "key": "oversized-tee",
+   "title": "Oversized drop-shoulder T-shirt",
+   "who": "unisex",
+   "fabric": "knit_jersey_mid_v1",
+   "sleeve": "short",
+   "colour": [
+    "Off-white",
+    "#e8e2d4"
+   ],
+   "description": "Wide T-shirt whose shoulder seam sits on the upper arm.",
+   "like": "Stanley/Stella Blaster",
+   "sizes": {
+    "XXS": {
+     "chest": 118,
+     "length": 64,
+     "shoulder_width": 51,
+     "sleeve_length": 20.5,
+     "hem": 118
+    },
+    "XS": {
+     "chest": 122,
+     "length": 67,
+     "shoulder_width": 52.5,
+     "sleeve_length": 21.5,
+     "hem": 122
+    },
+    "S": {
+     "chest": 126,
+     "length": 71,
+     "shoulder_width": 55,
+     "sleeve_length": 23,
+     "hem": 126
+    },
+    "M": {
+     "chest": 134,
+     "length": 75,
+     "shoulder_width": 58,
+     "sleeve_length": 24.5,
+     "hem": 134
+    },
+    "L": {
+     "chest": 140,
+     "length": 77,
+     "shoulder_width": 60,
+     "sleeve_length": 25,
+     "hem": 140
+    },
+    "XL": {
+     "chest": 146,
+     "length": 79,
+     "shoulder_width": 62,
+     "sleeve_length": 25.5,
+     "hem": 146
+    },
+    "XXL": {
+     "chest": 154,
+     "length": 81,
+     "shoulder_width": 64.5,
+     "sleeve_length": 26,
+     "hem": 154
+    },
+    "3XL": {
+     "chest": 162,
+     "length": 83,
+     "shoulder_width": 67,
+     "sleeve_length": 26.5,
+     "hem": 162
+    }
+   },
+   "published": [
+    "chest",
+    "length",
+    "sleeve_length"
+   ],
+   "missing": [
+    "high neck rib"
+   ],
+   "note": "The original is 200 g/m2; the 180 g/m2 jersey profile is used.",
+   "source": [
+    "https://www.inkthreadable.co.uk/stanley-stella-blaster"
+   ]
+  },
+  {
+   "key": "pique-polo",
+   "title": "Pique polo shirt",
+   "who": "men",
+   "fabric": "knit_pique_v1",
+   "sleeve": "short",
+   "colour": [
+    "Bottle green",
+    "#1f4d3a"
+   ],
+   "description": "Straight polo shirt in cotton pique.",
+   "like": "Gildan 85800",
+   "sizes": {
+    "S": {
+     "chest": 102.8,
+     "length": 71.1,
+     "shoulder_width": 44,
+     "sleeve_length": 22.5,
+     "hem": 102.8
+    },
+    "M": {
+     "chest": 109.2,
+     "length": 74.9,
+     "shoulder_width": 46,
+     "sleeve_length": 24.0,
+     "hem": 109.2
+    },
+    "L": {
+     "chest": 114.2,
+     "length": 77.5,
+     "shoulder_width": 48,
+     "sleeve_length": 24.9,
+     "hem": 114.2
+    },
+    "XL": {
+     "chest": 120.6,
+     "length": 80.0,
+     "shoulder_width": 51,
+     "sleeve_length": 26.6,
+     "hem": 120.6
+    },
+    "2XL": {
+     "chest": 127.0,
+     "length": 82.5,
+     "shoulder_width": 53.5,
+     "sleeve_length": 27.9,
+     "hem": 127.0
+    },
+    "3XL": {
+     "chest": 134.6,
+     "length": 85.1,
+     "shoulder_width": 56.5,
+     "sleeve_length": 29.5,
+     "hem": 134.6
+    },
+    "4XL": {
+     "chest": 142.2,
+     "length": 87.6,
+     "shoulder_width": 59.5,
+     "sleeve_length": 31.2,
+     "hem": 142.2
+    }
+   },
+   "published": [
+    "chest",
+    "length",
+    "sleeve from the centre back"
+   ],
+   "missing": [
+    "collar",
+    "button placket",
+    "side vents"
+   ],
+   "source": [
+    "https://www.sanmar.com/p/54874/specSheetMeasurements"
+   ]
+  },
+  {
+   "key": "linen-shirt",
+   "title": "Short-sleeve linen shirt",
+   "who": "men",
+   "fabric": "woven_linen_v1",
+   "sleeve": "short",
+   "colour": [
+    "Natural linen",
+    "#cbbd9f"
+   ],
+   "description": "Loose summer shirt in linen.",
+   "like": "MUJI AC1W124S",
+   "sizes": {
+    "XS": {
+     "chest": 107,
+     "waist": 103.5,
+     "length": 75,
+     "shoulder_width": 45,
+     "sleeve_length": 26,
+     "hem": 103
+    },
+    "S": {
+     "chest": 112,
+     "waist": 108.5,
+     "length": 77,
+     "shoulder_width": 46.5,
+     "sleeve_length": 26.8,
+     "hem": 108
+    },
+    "M": {
+     "chest": 117,
+     "waist": 113.5,
+     "length": 79,
+     "shoulder_width": 48,
+     "sleeve_length": 27.5,
+     "hem": 113
+    },
+    "L": {
+     "chest": 125,
+     "waist": 121.5,
+     "length": 81,
+     "shoulder_width": 50,
+     "sleeve_length": 28,
+     "hem": 121
+    },
+    "XL": {
+     "chest": 133,
+     "waist": 129.5,
+     "length": 83,
+     "shoulder_width": 52,
+     "sleeve_length": 28.5,
+     "hem": 129
+    },
+    "XXL": {
+     "chest": 141,
+     "waist": 137.5,
+     "length": 85,
+     "shoulder_width": 54,
+     "sleeve_length": 29,
+     "hem": 137
+    }
+   },
+   "published": [
+    "chest",
+    "waist",
+    "length",
+    "shoulder_width",
+    "sleeve_length",
+    "hem"
+   ],
+   "missing": [
+    "collar",
+    "front opening with buttons",
+    "chest pocket"
+   ],
+   "source": [
+    "https://www.muji.us/products/mens-linen-short-sleeve-shirt-ac1w124s"
+   ]
+  },
+  {
+   "key": "compression-top",
+   "title": "Long-sleeve compression top",
+   "who": "men",
+   "fabric": "knit_compression_v1",
+   "sleeve": "long",
+   "colour": [
+    "Graphite",
+    "#3a3f45"
+   ],
+   "description": "Skin-tight sports base layer.",
+   "like": "Sport-Tek ST120LS",
+   "sizes": {
+    "XS": {
+     "chest": 71.2,
+     "length": 66.0,
+     "shoulder_width": 34,
+     "sleeve_length": 69.1,
+     "hem": 68.4
+    },
+    "S": {
+     "chest": 78.8,
+     "length": 68.6,
+     "shoulder_width": 36,
+     "sleeve_length": 70.0,
+     "hem": 75.6
+    },
+    "M": {
+     "chest": 86.4,
+     "length": 71.1,
+     "shoulder_width": 38,
+     "sleeve_length": 70.9,
+     "hem": 82.9
+    },
+    "L": {
+     "chest": 94.0,
+     "length": 73.7,
+     "shoulder_width": 40,
+     "sleeve_length": 71.8,
+     "hem": 90.2
+    },
+    "XL": {
+     "chest": 104.2,
+     "length": 76.2,
+     "shoulder_width": 43,
+     "sleeve_length": 72.2,
+     "hem": 100.0
+    },
+    "2XL": {
+     "chest": 114.2,
+     "length": 78.7,
+     "shoulder_width": 45,
+     "sleeve_length": 73.1,
+     "hem": 109.6
+    },
+    "3XL": {
+     "chest": 127.0,
+     "length": 80.6,
+     "shoulder_width": 48,
+     "sleeve_length": 73.5,
+     "hem": 121.9
+    },
+    "4XL": {
+     "chest": 142.2,
+     "length": 82.5,
+     "shoulder_width": 52,
+     "sleeve_length": 73.4,
+     "hem": 136.5
+    }
+   },
+   "published": [
+    "chest",
+    "length",
+    "sleeve from the neck"
+   ],
+   "missing": [
+    "raglan sleeves"
+   ],
+   "source": [
+    "https://www.blankstyle.com/files/specs/27831/SpecSheetMeasurements_ST120LS.pdf"
+   ]
+  },
+  {
+   "key": "sweatshirt",
+   "title": "Crew-neck sweatshirt",
+   "who": "unisex",
+   "fabric": "knit_fleece_v1",
+   "sleeve": "long",
+   "colour": [
+    "Heather grey",
+    "#9a9c9e"
+   ],
+   "description": "Heavy brushed cotton sweatshirt.",
+   "like": "Stanley/Stella Changer 2.0",
+   "sizes": {
+    "XXS": {
+     "chest": 102,
+     "length": 64,
+     "shoulder_width": 46,
+     "sleeve_length": 58.5,
+     "hem": 91.8,
+     "cuff": 18
+    },
+    "XS": {
+     "chest": 106,
+     "length": 67,
+     "shoulder_width": 48,
+     "sleeve_length": 60.5,
+     "hem": 95.4,
+     "cuff": 18.5
+    },
+    "S": {
+     "chest": 110,
+     "length": 71,
+     "shoulder_width": 50,
+     "sleeve_length": 64.5,
+     "hem": 99.0,
+     "cuff": 19
+    },
+    "M": {
+     "chest": 118,
+     "length": 74,
+     "shoulder_width": 53,
+     "sleeve_length": 66.5,
+     "hem": 106.2,
+     "cuff": 20
+    },
+    "L": {
+     "chest": 124,
+     "length": 76,
+     "shoulder_width": 55,
+     "sleeve_length": 68.5,
+     "hem": 111.6,
+     "cuff": 21
+    },
+    "XL": {
+     "chest": 130,
+     "length": 78,
+     "shoulder_width": 57,
+     "sleeve_length": 69,
+     "hem": 117.0,
+     "cuff": 21.5
+    },
+    "XXL": {
+     "chest": 138,
+     "length": 80,
+     "shoulder_width": 60,
+     "sleeve_length": 69.5,
+     "hem": 124.2,
+     "cuff": 22
+    },
+    "3XL": {
+     "chest": 146,
+     "length": 82,
+     "shoulder_width": 62,
+     "sleeve_length": 69.5,
+     "hem": 131.4,
+     "cuff": 23
+    },
+    "4XL": {
+     "chest": 156,
+     "length": 84,
+     "shoulder_width": 65,
+     "sleeve_length": 69.5,
+     "hem": 140.4,
+     "cuff": 24
+    },
+    "5XL": {
+     "chest": 166,
+     "length": 85,
+     "shoulder_width": 68,
+     "sleeve_length": 69.5,
+     "hem": 149.4,
+     "cuff": 25
+    }
+   },
+   "published": [
+    "chest",
+    "length",
+    "sleeve_length"
+   ],
+   "missing": [
+    "rib at hem, cuffs and neck"
+   ],
+   "source": [
+    "https://merch-size.events.ccc.de/datasheets/stanleystella_stsu178.pdf"
+   ]
+  },
+  {
+   "key": "tee-dress",
+   "title": "T-shirt dress",
+   "who": "women",
+   "fabric": "knit_jersey_mid_v1",
+   "sleeve": "short",
+   "colour": [
+    "Canyon pink",
+    "#b9676a"
+   ],
+   "description": "Short straight dress in cotton jersey.",
+   "like": "Stanley/Stella Spinner",
+   "sizes": {
+    "XS": {
+     "chest": 93.0,
+     "length": 86,
+     "shoulder_width": 38.5,
+     "sleeve_length": 19,
+     "hem": 103.0
+    },
+    "S": {
+     "chest": 98,
+     "length": 88,
+     "shoulder_width": 40,
+     "sleeve_length": 19,
+     "hem": 108
+    },
+    "M": {
+     "chest": 104,
+     "length": 90,
+     "shoulder_width": 41.5,
+     "sleeve_length": 20,
+     "hem": 114
+    },
+    "L": {
+     "chest": 110,
+     "length": 92,
+     "shoulder_width": 43,
+     "sleeve_length": 20,
+     "hem": 120
+    },
+    "XL": {
+     "chest": 116,
+     "length": 93,
+     "shoulder_width": 44.5,
+     "sleeve_length": 21,
+     "hem": 126
+    },
+    "XXL": {
+     "chest": 122,
+     "length": 93,
+     "shoulder_width": 46,
+     "sleeve_length": 21,
+     "hem": 132
+    }
+   },
+   "published": [
+    "chest",
+    "length",
+    "sleeve_length"
+   ],
+   "missing": [
+    "neck rib"
+   ],
+   "source": [
+    "https://merch-size.events.ccc.de/datasheets/stanleystella_stdw144.pdf"
+   ]
+  },
+  {
+   "key": "linen-tunic",
+   "title": "Oversized linen tunic dress",
+   "who": "women",
+   "fabric": "woven_linen_v1",
+   "sleeve": "short",
+   "colour": [
+    "Cream",
+    "#e6dcc3"
+   ],
+   "description": "Roomy knee-length tunic dress in linen.",
+   "like": "Offon linen oversized tunic dress",
+   "sizes": {
+    "XXS": {
+     "chest": 110,
+     "waist": 111.0,
+     "length": 101,
+     "shoulder_width": 48,
+     "sleeve_length": 25.6,
+     "hem": 102,
+     "neck_width": 22,
+     "neck_depth": 14
+    },
+    "XS": {
+     "chest": 114,
+     "waist": 115.0,
+     "length": 102.5,
+     "shoulder_width": 49,
+     "sleeve_length": 25.8,
+     "hem": 106,
+     "neck_width": 22,
+     "neck_depth": 14
+    },
+    "S": {
+     "chest": 120,
+     "waist": 121.0,
+     "length": 104,
+     "shoulder_width": 50,
+     "sleeve_length": 26.0,
+     "hem": 112,
+     "neck_width": 22,
+     "neck_depth": 14
+    },
+    "M": {
+     "chest": 126,
+     "waist": 127.0,
+     "length": 105.5,
+     "shoulder_width": 51,
+     "sleeve_length": 26.3,
+     "hem": 118,
+     "neck_width": 22,
+     "neck_depth": 14
+    },
+    "L": {
+     "chest": 132,
+     "waist": 133.0,
+     "length": 107,
+     "shoulder_width": 52,
+     "sleeve_length": 26.5,
+     "hem": 124,
+     "neck_width": 22,
+     "neck_depth": 14
+    },
+    "XL": {
+     "chest": 138,
+     "waist": 139.0,
+     "length": 108.5,
+     "shoulder_width": 53,
+     "sleeve_length": 26.8,
+     "hem": 130,
+     "neck_width": 22,
+     "neck_depth": 14
+    },
+    "XXL": {
+     "chest": 144,
+     "waist": 145.0,
+     "length": 110,
+     "shoulder_width": 54,
+     "sleeve_length": 27.0,
+     "hem": 136,
+     "neck_width": 22,
+     "neck_depth": 14
+    }
+   },
+   "published": [
+    "chest",
+    "waist",
+    "length",
+    "hem",
+    "shoulder and sleeve together (XS to XXL)"
+   ],
+   "missing": [],
+   "source": [
+    "https://offonclothing.com/product/linen-oversized-tunic-dress/"
+   ]
+  },
+  {
+   "key": "bodycon-midi",
+   "title": "Long-sleeve bodycon midi dress",
+   "who": "women",
+   "fabric": "knit_rib_elastane_v1",
+   "sleeve": "long",
+   "colour": [
+    "Chocolate",
+    "#54382c"
+   ],
+   "description": "Close-fitting dress that ends at the calf.",
+   "like": "Fashionsty wrap-waist midi bodycon dress",
+   "sizes": {
+    "S": {
+     "chest": 84,
+     "waist": 70,
+     "hip": 90,
+     "length": 116,
+     "shoulder_width": 36,
+     "sleeve_length": 60.5,
+     "hem": 92
+    },
+    "M": {
+     "chest": 88,
+     "waist": 74,
+     "hip": 94,
+     "length": 118,
+     "shoulder_width": 37,
+     "sleeve_length": 61.5,
+     "hem": 96
+    },
+    "L": {
+     "chest": 94,
+     "waist": 80,
+     "hip": 100,
+     "length": 120,
+     "shoulder_width": 38.5,
+     "sleeve_length": 62.7,
+     "hem": 102
+    },
+    "XL": {
+     "chest": 100,
+     "waist": 86,
+     "hip": 106,
+     "length": 122,
+     "shoulder_width": 40,
+     "sleeve_length": 63.9,
+     "hem": 108
+    }
+   },
+   "published": [
+    "chest",
+    "waist",
+    "hip",
+    "length",
+    "shoulder_width",
+    "sleeve_length"
+   ],
+   "missing": [
+    "gathered wrap at the waist",
+    "side slit"
+   ],
+   "note": "The shop calls the fabric soft and stretchy without naming it; the rib profile is used.",
+   "source": [
+    "https://www.fashionsty.com/products/women-long-sleeve-wrap-waist-midi-bodycon-dress"
+   ]
+  },
+  {
+   "key": "viscose-a-line",
+   "title": "A-line midi dress in viscose",
+   "who": "women",
+   "fabric": "woven_viscose_v1",
+   "sleeve": "short",
+   "colour": [
+    "Dusty teal",
+    "#4f7f83"
+   ],
+   "description": "Flowing dress that widens from the waist to the calf.",
+   "like": "Samsoe Samsoe Cindy",
+   "sizes": {
+    "S": {
+     "chest": 100,
+     "waist": 90,
+     "hip": 114,
+     "length": 115,
+     "shoulder_width": 39,
+     "sleeve_length": 22,
+     "hem": 170,
+     "neck_depth": 16,
+     "neck_width": 20,
+     "waist_height": 40,
+     "hip_height": 60
+    },
+    "M": {
+     "chest": 106,
+     "waist": 96,
+     "hip": 120,
+     "length": 117,
+     "shoulder_width": 40.5,
+     "sleeve_length": 22.5,
+     "hem": 176,
+     "neck_depth": 16,
+     "neck_width": 20,
+     "waist_height": 41,
+     "hip_height": 61
+    },
+    "L": {
+     "chest": 114,
+     "waist": 104,
+     "hip": 128,
+     "length": 119,
+     "shoulder_width": 42,
+     "sleeve_length": 23,
+     "hem": 184,
+     "neck_depth": 16,
+     "neck_width": 20,
+     "waist_height": 42,
+     "hip_height": 62
+    }
+   },
+   "published": [
+    "length of size S"
+   ],
+   "missing": [
+    "zip or buttons",
+    "waist seam"
+   ],
+   "note": "No official size chart was found: all other numbers are estimates.",
+   "source": [
+    "https://www.selfridges.com/GB/en/product/samsoe-samsoe-cindy-v-neck-crepe-midi-dress_R00008803/"
+   ]
+  },
+  {
+   "key": "cup-cami",
+   "title": "Strappy top with shaped cups",
+   "who": "women",
+   "fabric": "knit_compression_v1",
+   "sleeve": "straps",
+   "colour": [
+    "Taupe",
+    "#7d6b66"
+   ],
+   "description": "Close-fitting top with thin straps, a V between two-part cups and a curved seam under the bust.",
+   "like": "",
+   "sizes": {
+    "S": {
+     "chest": 68,
+     "waist": 62,
+     "hem": 80,
+     "length": 50
+    },
+    "M": {
+     "chest": 73,
+     "waist": 67,
+     "hem": 86,
+     "length": 52
+    },
+    "L": {
+     "chest": 79,
+     "waist": 73,
+     "hem": 93,
+     "length": 54
+    },
+    "XL": {
+     "chest": 84,
+     "waist": 78,
+     "hem": 99,
+     "length": 55.5
+    }
+   },
+   "published": [
+    "S and XL: chest and waist, from a similar corset top whose page contradicts itself by 2 cm"
+   ],
+   "missing": [
+    "closure of a bodysuit between the legs",
+    "firm cup padding"
+   ],
+   "note": "Drawn after a photo; no size chart of that product is known. Zara's similar bodysuit is 60% polyamide, 40% elastane; the compression knit (13% elastane) is the nearest profile.",
+   "source": [
+    "https://www.amazon.com/Sweetheart-Spaghetti-Adjustable-Structured-Stretchy/dp/B0HJCZJYPN",
+    "https://www.zara.com/us/en/sweetheart-neck-bodysuit-p01058461.html"
+   ]
+  }
+ ]
+}

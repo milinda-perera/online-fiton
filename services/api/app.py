@@ -8,15 +8,26 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import object_session
-import db
+import db, fits
 from advice import advise, room
-from db import FitPreview, Job, Login, Person, Product, Shop, Size, User, Variant, WearTest
+from db import Job, Login, Person, Product, Shop, Size, User, Variant, WearTest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FABRICS = {p.stem: p for p in (ROOT / "phase1/fabrics").glob("*.json")}; DEFAULT_FABRIC = "woven_nonstretch_v2"
+FABRICS = {p.stem: p for p in (ROOT / "phase1/fabrics").glob("*.json")}; DEFAULT_FABRIC = "woven_nonstretch_v2"; FABRIC = {n: json.loads(p.read_text()) for n, p in FABRICS.items()}
+DESIGNS = {d["key"]: d for d in json.loads((ROOT / "phase1/designs/designs.json").read_text())["designs"]}
+TYPES = {k: dict(key=k, label=l, design=DESIGNS[d], needs=list(n)) for k, l, d, *n in (      # the kinds of garment that can be modelled; each starts from the proportions of a design. needs: measurements that give this kind its shape
+    ("t_shirt", "T-shirt", "classic-tee"), ("oversized_t_shirt", "Oversized T-shirt", "oversized-tee"), ("polo", "Polo shirt", "pique-polo"), ("shirt", "Short-sleeve shirt", "linen-shirt"), ("long_sleeve_top", "Long-sleeve top", "compression-top"), ("sweatshirt", "Sweatshirt", "sweatshirt"), ("strap_top", "Strap top with cups", "cup-cami"),
+    ("t_shirt_dress", "T-shirt dress", "tee-dress"), ("loose_dress", "Loose dress", "linen-tunic"), ("fitted_dress", "Fitted long-sleeve dress", "bodycon-midi", "waist", "hip"), ("a_line_dress", "A-line dress", "viscose-a-line", "waist", "hip"))}
+def type_of(p):              # products made before there were kinds are all called t_shirt, whatever their sleeves
+    return p.category if p.category in TYPES and TYPES[p.category]["design"]["sleeve"] == p.sleeve else dict(straps="strap_top", long="long_sleeve_top").get(p.sleeve, "t_shirt")
+GROUPS = {"T-shirts": ("t_shirt", "oversized_t_shirt"), "Shirts": ("shirt", "polo"), "Tops": ("long_sleeve_top", "strap_top"), "Sweatshirts": ("sweatshirt",), "Frocks": ("t_shirt_dress", "loose_dress", "fitted_dress", "a_line_dress")}      # shelves of the shop, in this order
+GROUP = {k: g for g, ks in GROUPS.items() for k in ks}
+AUDIENCE = "^(men|women|unisex)$"; BY_TITLE = {d["title"]: d["who"] for d in DESIGNS.values()}
+def audience_of(p):          # products without an answer: as their design, else frocks and strap tops for women, the rest unisex
+    return p.audience or BY_TITLE.get(p.title) or ("women" if GROUP[type_of(p)] == "Frocks" or type_of(p) == "strap_top" else "unisex")
 MAX_PATTERN, MAX_PRINT, MAX_PIXELS = 2_000_000, 10_000_000, 40_000_000
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
@@ -57,31 +68,41 @@ def construction_changed(p): p.construction_version += 1; p.status = "draft"    
 
 class In(BaseModel): model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 class ShopIn(In): name: str = Field(min_length=1, max_length=120)
+KIND = Field(None, pattern="^(" + "|".join(TYPES) + ")$")
 class ProductIn(In):
+    category: str | None = KIND      # a kind also decides the sleeve
+    audience: str | None = Field(None, pattern=AUDIENCE)
     title: str = Field(min_length=1, max_length=160); description: str = Field("", max_length=4000)
-    category: str = Field("t_shirt", pattern="^t_shirt$")
-    price_cents: int = Field(0, ge=0, le=100_000_000); currency: str = Field("USD", pattern="^[A-Z]{3}$"); fabric: str = DEFAULT_FABRIC; sleeve: str = Field("short", pattern="^(short|long)$")
+    
+    price_cents: int = Field(0, ge=0, le=100_000_000); currency: str = Field("USD", pattern="^[A-Z]{3}$"); fabric: str = DEFAULT_FABRIC; sleeve: str = Field("short", pattern="^(short|long|straps)$")
 class ProductPatch(In):
+    category: str | None = KIND
+    audience: str | None = Field(None, pattern=AUDIENCE)
     title: str | None = Field(None, min_length=1, max_length=160); description: str | None = Field(None, max_length=4000)
-    price_cents: int | None = Field(None, ge=0, le=100_000_000); currency: str | None = Field(None, pattern="^[A-Z]{3}$"); fabric: str | None = None; sleeve: str | None = Field(None, pattern="^(short|long)$")
+    price_cents: int | None = Field(None, ge=0, le=100_000_000); currency: str | None = Field(None, pattern="^[A-Z]{3}$"); fabric: str | None = None; sleeve: str | None = Field(None, pattern="^(short|long|straps)$")
 class BodyCm(In):            # user-facing centimetres, converted to metres here at the boundary
     stature: float = Field(ge=120, le=230); chest_circumference: float = Field(ge=60, le=160)
     waist_circumference: float = Field(ge=50, le=160); hip_circumference: float = Field(ge=60, le=170)
 class PersonCm(BodyCm):
+    belly_circumference: float | None = Field(None, ge=50, le=180)      # level with the belly button; the waist is the narrowest place, usually above it
     underbust_circumference: float | None = Field(None, ge=50, le=150); shoulder_width: float | None = Field(None, ge=28, le=65); upper_arm_circumference: float | None = Field(None, ge=18, le=60)
     neck_circumference: float | None = Field(None, ge=24, le=60); back_length: float | None = Field(None, ge=28, le=60); arm_length: float | None = Field(None, ge=40, le=80); wrist_circumference: float | None = Field(None, ge=11, le=26)
     inseam: float | None = Field(None, ge=50, le=110); thigh_circumference: float | None = Field(None, ge=35, le=100); calf_circumference: float | None = Field(None, ge=22, le=65)
     @model_validator(mode="after")
     def sensible(self):
+        if self.belly_circumference and self.belly_circumference < self.waist_circumference - 2: raise ValueError("the belly cannot be smaller than the waist, which is the narrowest part of the middle; check both")
         if self.underbust_circumference and self.underbust_circumference >= self.chest_circumference: raise ValueError("underbust must be smaller than chest")
         if self.inseam and not .38 < self.inseam / self.stature < .54: raise ValueError("inseam does not match the height; measure from the crotch to the floor")
         if self.thigh_circumference and self.thigh_circumference > .75 * self.hip_circumference: raise ValueError("thigh is too large for the hip; measure one leg only")
         return self
 class GarmentCm(In):         # the garment itself, as a tailor measures it; see phase0/vfp/tailor.py. chest, waist, hip, hem, upper_sleeve and cuff are all the way round
-    chest: float = Field(ge=50, le=200); length: float = Field(ge=35, le=130); shoulder_width: float = Field(ge=22, le=75); sleeve_length: float = Field(ge=8, le=85); hem: float = Field(ge=50, le=300)
+    chest: float = Field(ge=50, le=200); length: float = Field(ge=35, le=130); shoulder_width: float | None = Field(None, ge=22, le=75); sleeve_length: float | None = Field(None, ge=8, le=85); hem: float = Field(ge=50, le=300)
     waist: float | None = Field(None, ge=45, le=200); waist_height: float | None = Field(None, ge=28, le=60); hip: float | None = Field(None, ge=50, le=220); hip_height: float | None = Field(None, ge=40, le=95)
     armhole_depth: float | None = Field(None, ge=14, le=45); upper_sleeve: float | None = Field(None, ge=20, le=80); cuff: float | None = Field(None, ge=13, le=80)
     neck_width: float | None = Field(None, ge=12, le=40); neck_depth: float | None = Field(None, ge=3, le=30); back_neck_depth: float | None = Field(None, ge=1, le=25)
+    underbust_depth: float | None = Field(None, ge=18, le=40); strap_length: float | None = Field(None, ge=25, le=70)      # strap tops only
+def needs(p, g):             # a garment with sleeves also needs these two
+    if g and (m := [k for k in (() if p.sleeve == "straps" else ("shoulder_width", "sleeve_length")) + tuple(TYPES[type_of(p)]["needs"]) if getattr(g, k) is None]): raise HTTPException(422, "measure also: " + ", ".join(k.replace("_", " ") for k in m))
 def metres(m): return {k: round(v / 100, 4) for k, v in m.model_dump(exclude_none=True).items()} if m else None
 class PersonIn(In): name: str = Field(min_length=1, max_length=60); build: str = Field(pattern="^(male|female)$"); body_cm: PersonCm
 class FitIn(In): size_id: str = Field(pattern="^[0-9a-f]{32}$")
@@ -114,23 +135,27 @@ def blockers(p):
         elif not z.report["ok"]: b.append(f"size {z.label}: " + "; ".join(z.report["errors"]))
     return b
 def out(p, private=True):
-    d = dict(id=p.id, title=p.title, description=p.description, category=p.category, price_cents=p.price_cents, currency=p.currency, fabric=p.fabric, sleeve=p.sleeve,
+    d = dict(id=p.id, title=p.title, description=p.description, category=type_of(p), group=GROUP[type_of(p)], audience=audience_of(p), price_cents=p.price_cents, currency=p.currency, fabric=p.fabric, stretch="max_stretch" in FABRIC[p.fabric], relaxed=is_relaxed(p.fabric), sleeve=p.sleeve,
         sizes=[dict(id=z.id, label=z.label, garment_cm=(z.report or {}).get("garment_cm") if z.validated_version == p.construction_version else None) for z in p.sizes],
         variants=[variant_out(v) for v in p.variants])
     if private:
         seen = visible(object_session(p).get(Shop, p.tenant_id))
         d.update(status=p.status, construction_version=p.construction_version, blockers=blockers(p))
+        now = fits.current(p)
         for a, z in zip(d["sizes"], p.sizes):
             cur = z.validated_version == p.construction_version
             a.update(source="uploaded pattern" if z.pattern_key else "garment" if z.garment_m else "body" if z.body_m else "none", body_cm={k: round(v * 100, 1) for k, v in z.body_m.items()} if z.body_m else None, asked_cm={k: round(v * 100, 1) for k, v in (z.garment_m or {}).items()}, checked=cur, report=z.report if cur else None)
-            a["fit"] = {f.body: dict(status=f.status, reason=f.reason) for f in p.previews if f.size_id == z.id and f.version == p.construction_version and f.body in seen}
+            a["fit"] = {f.body: dict(status=f.status, reason=f.reason) for f in now if f.size_id == z.id and f.body in seen}
         for name, kind in (("last_job", "digitize"), ("last_preview", "preview")):
             j = next((j for j in reversed(p.jobs) if j.kind == kind and j.version == p.construction_version and (j.person_id is None or j.person_id in seen)), None); d[name] = j and job_out(j)
     return d
-def job_out(j): return dict(id=j.id, product_id=j.product_id, kind=j.kind, status=j.status, person_id=j.person_id, size_id=j.size_id, stage=j.stage, error_code=j.error_code, retries=j.retries, created_at=j.created_at, finished_at=j.finished_at)
+def ahead(j):      # try-ons that are before this one
+    return object_session(j).scalar(select(func.count()).select_from(Job).where(Job.kind == j.kind, or_(Job.status == "processing", (Job.status == "queued") & (Job.created_at < j.created_at)))) if j.status == "queued" and j.kind == "preview" else 0
+def job_out(j): return dict(ahead=ahead(j), progress=j.progress, id=j.id, product_id=j.product_id, kind=j.kind, status=j.status, person_id=j.person_id, size_id=j.size_id, stage=j.stage, error_code=j.error_code, retries=j.retries, created_at=j.created_at, finished_at=j.finished_at)
 def check_fabric(name, sleeve="short"):
     if name not in FABRICS: raise HTTPException(422, f"unknown fabric; choose one of {sorted(FABRICS)}")
     if sleeve == "long" and "max_stretch" not in json.loads(FABRICS[name].read_text()): raise HTTPException(422, "long sleeves are only available for stretch fabrics")
+    if sleeve == "straps" and ("max_stretch" not in FABRIC[name] or is_relaxed(name)): raise HTTPException(422, "strap tops need a fabric that stretches and is worn close")
 def read(f: UploadFile, limit):
     b = f.file.read(limit + 1)
     if len(b) > limit: raise HTTPException(413, f"file is larger than {limit // 1_000_000} MB")
@@ -201,37 +226,52 @@ def rename_shop(b: ShopIn, me: Me, s: S): me.name = b.name; s.commit(); return d
 def delete_shop(me: Me, s: S): i = me.id; s.delete(me); s.commit(); shutil.rmtree(db.STORAGE / i, ignore_errors=True)
 @app.get("/v1/fabrics")
 def fabrics():
-    r = []
-    for n, f in sorted(FABRICS.items()): d = json.loads(f.read_text()); r.append(dict(name=n, stretch=d.get("stretch", True), max_stretch=d.get("max_stretch"), calibrated=d["calibration"]["status"] == "calibrated"))
-    return r
+    return [dict(name=n, label=d.get("label"), stretch=d.get("stretch", True), relaxed=is_relaxed(n), max_stretch=d.get("max_stretch"), calibrated=d["calibration"]["status"] == "calibrated", weight_gsm=round(d["areal_density_kg_m2"] * 1000), note=d["calibration"].get("note")) for n, d in sorted(FABRIC.items())]
+@app.get("/v1/designs")
+def designs(me: Me): return list(DESIGNS.values())
+@app.post("/v1/designs/{key}", status_code=201)
+def start_from_design(key: str, me: Me, s: S):      # a new draft product with the design's sizes, fabric and colour, already being checked
+    d = DESIGNS.get(key)
+    if not d: raise HTTPException(404, "design not found")
+    p = Product(tenant_id=me.id, title=d["title"], description=d["description"], fabric=d["fabric"], sleeve=d["sleeve"], category=next(k for k, t in TYPES.items() if t["design"] is d), audience=d["who"]); s.add(p); s.flush()
+    for i, (l, g) in enumerate(d["sizes"].items()): p.sizes.append(Size(tenant_id=me.id, label=l, position=i, garment_m=metres(GarmentCm(**g))))
+    p.variants.append(Variant(tenant_id=me.id, name=d["colour"][0], colour=d["colour"][1])); s.commit(); enqueue(s, p, "digitize"); return out(p)
 
+def with_sleeve(v): return dict(v, sleeve=TYPES[v["category"]]["design"]["sleeve"]) if "category" in v else v
+def can_use(fabric, sleeve):
+    try: check_fabric(fabric, sleeve); return True
+    except HTTPException: return False
+@app.get("/v1/garment-types")
+def garment_types():
+    return [dict(key=k, label=t["label"], group=GROUP[k], who=t["design"]["who"], needs=t["needs"], sleeve=d["sleeve"], fabric=d["fabric"], fabrics=[f for f in FABRICS if can_use(f, d["sleeve"])], shape=d["sizes"]["M"], missing=d["missing"]) for k, t in TYPES.items() for d in [t["design"]]]
 @app.post("/v1/products", status_code=201)
-def create_product(b: ProductIn, me: Me, s: S): check_fabric(b.fabric, b.sleeve); p = Product(tenant_id=me.id, **b.model_dump()); s.add(p); s.commit(); return out(p)
+def create_product(b: ProductIn, me: Me, s: S): v = with_sleeve(b.model_dump(exclude_none=True)); check_fabric(v["fabric"], v["sleeve"]); p = Product(tenant_id=me.id, **v); s.add(p); s.commit(); return out(p)
 @app.get("/v1/products")
 def list_products(me: Me, s: S): return [out(p) for p in s.scalars(select(Product).where(Product.tenant_id == me.id).order_by(Product.created_at))]
 @app.get("/v1/products/{pid}")
 def get_product(pid: str, me: Me, s: S): return out(own(s, me, pid))
 @app.patch("/v1/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, me: Me, s: S):
-    p = own(s, me, pid); ch = b.model_dump(exclude_none=True)
+    p = own(s, me, pid); ch = with_sleeve(b.model_dump(exclude_none=True))
+    if p.sizes and "sleeve" in ch and "straps" in (ch["sleeve"], p.sleeve) and ch["sleeve"] != p.sleeve: raise HTTPException(409, "a strap top is measured in other places than a garment with sleeves; remove the sizes first, or create a new product")
     if "fabric" in ch or "sleeve" in ch:
         now = (ch.get("fabric", p.fabric), ch.get("sleeve", p.sleeve)); check_fabric(*now)
         if now != (p.fabric, p.sleeve): construction_changed(p)
     for k, v in ch.items(): setattr(p, k, v)
     if blockers(p): p.status = "draft"
-    s.commit(); return out(p)
+    fits.drop_stale(p); s.commit(); return out(p)
 @app.delete("/v1/products/{pid}", status_code=204)
 def delete_product(pid: str, me: Me, s: S): p = own(s, me, pid); s.delete(p); s.commit(); shutil.rmtree(db.STORAGE / me.id / pid, ignore_errors=True)
 
 @app.post("/v1/products/{pid}/sizes", status_code=201)
 def add_size(pid: str, b: SizeIn, me: Me, s: S):
-    p = own(s, me, pid); p.sizes.append(Size(tenant_id=me.id, label=b.label, position=b.position or len(p.sizes), garment_m=metres(b.garment_cm)))
+    p = own(s, me, pid); needs(p, b.garment_cm); p.sizes.append(Size(tenant_id=me.id, label=b.label, position=b.position or len(p.sizes), garment_m=metres(b.garment_cm)))
     construction_changed(p); commit(s, f"size {b.label}"); return out(p)
 @app.patch("/v1/products/{pid}/sizes/{zid}")
 def patch_size(pid: str, zid: str, b: SizePatch, me: Me, s: S):
-    p = own(s, me, pid); z = child(p.sizes, zid, "size")
+    p = own(s, me, pid); z = child(p.sizes, zid, "size"); needs(p, b.garment_cm)
     if b.label: z.label = b.label
-    if b.garment_cm: z.garment_m, z.body_m, z.pattern_key, z.pattern_sha256 = metres(b.garment_cm), None, None, None; construction_changed(p)      # replaces an uploaded pattern or an old body size
+    if b.garment_cm: z.garment_m, z.body_m, z.pattern_key, z.pattern_sha256 = metres(b.garment_cm), None, None, None; construction_changed(p); fits.drop_stale(p)      # replaces an uploaded pattern or an old body size
     commit(s, f"size {b.label}"); return out(p)
 @app.delete("/v1/products/{pid}/sizes/{zid}")
 def delete_size(pid: str, zid: str, me: Me, s: S): p = own(s, me, pid); p.sizes.remove(child(p.sizes, zid, "size")); construction_changed(p); s.commit(); return out(p)
@@ -241,7 +281,7 @@ def upload_pattern(pid: str, zid: str, me: Me, s: S, file: UploadFile = File()):
     try: d = json.loads(raw); ok = d["schema_version"] == "1.0" and d["units"] == "m" and {"front", "back", "sleeve"} <= set(d["panels"])
     except (ValueError, KeyError, TypeError, RecursionError): ok = False
     if not ok: raise HTTPException(422, "not a pattern file: expected JSON with schema_version 1.0, units 'm' and panels front, back, sleeve")
-    h = sha(raw); z.pattern_key, z.pattern_sha256 = store(p, f"pattern_{h[:16]}.json", raw), h; construction_changed(p); s.commit(); return out(p)
+    h = sha(raw); z.pattern_key, z.pattern_sha256 = store(p, f"pattern_{h[:16]}.json", raw), h; construction_changed(p); fits.drop_stale(p); s.commit(); return out(p)
 
 @app.post("/v1/products/{pid}/variants", status_code=201)
 def add_variant(pid: str, b: VariantIn, me: Me, s: S):     # visual only: never touches construction_version, so no re-validation or re-simulation
@@ -295,20 +335,29 @@ def preview(pid: str, me: Me, s: S, b: PreviewIn = PreviewIn()):      # on male 
     bad = [z.label for z in p.sizes if z.validated_version != p.construction_version or not z.report["ok"]]
     if not p.sizes or bad: raise HTTPException(409, "run a successful garment check first" + (f" (sizes: {', '.join(bad)})" if bad else ""))
     if b.size_id: child(p.sizes, b.size_id, "size")
+    if {(z.id, y) for z in p.sizes if b.size_id in (None, z.id) for y in ([b.person_id] if b.person_id else ["male", "female"])} <= fits.usable(p):      # all saved already: done at once, without waiting in the queue
+        j = Job(tenant_id=p.tenant_id, kind="preview", person_id=b.person_id, size_id=b.size_id, version=p.construction_version, status="completed", progress=100, finished_at=db.now()); p.jobs.append(j); s.commit(); return job_out(j)
     return enqueue(s, p, "preview", b.person_id, b.size_id)
+@app.get("/v1/queue")
+def try_on_queue(u: LoggedIn, s: S):      # every unfinished try-on in the order they run; only the caller's own ones say what they are
+    me = s.get(Shop, u.tenant_id); names = dict(visible(me), **({x.id: "you" for x in me.people} if u.role == "customer" else {})); res = []
+    for j, p in s.execute(select(Job, Product).join(Product, Product.id == Job.product_id).where(Job.kind == "preview", Job.status.in_(("queued", "processing"))).order_by(Job.status == "queued", Job.created_at)):
+        mine = any(j.person_id == x.id for x in me.people) if u.role == "customer" else j.tenant_id == me.id and (j.person_id is None or j.person_id in names)
+        res.append(dict(id=j.id if mine else None, mine=mine, status=j.status, progress=j.progress, **(dict(product_id=p.id, title=p.title, size=next((z.label for z in p.sizes if z.id == j.size_id), None), body=names[j.person_id] if j.person_id else "Male M and Female M") if mine else {})))
+    return res
 @app.get("/v1/products/{pid}/preview/{body}/{path:path}")
 def preview_file(pid: str, body: str, path: str, me: Me, s: S):      # exactly the files the 3D viewer needs, nothing else
     p = own(s, me, pid); names = visible(me); build = db.SAMPLES[body][1] if body in db.SAMPLES else next((x.build for x in me.people if x.id == body), None)
     if body not in names: raise HTTPException(404, "no preview")
-    have = {f.body for f in p.previews if f.version == p.construction_version}
+    have = {f.body for f in fits.current(p)}
     return fit_file(p, body, path, build=build, bodies=[dict(id=b, name=n) for b, n in names.items() if b in have])
 def fit_file(p, body, path, **extra):
-    done = {f.size_id for f in p.previews if f.body == body and f.version == p.construction_version}
+    done = {f.size_id: f for f in fits.current(p, body)}
     if path == "summary.json" and done: return dict(sizes={z.id: {} for z in p.sizes if z.id in done}, labels={z.id: z.label for z in p.sizes}, variants=[variant_out(v) for v in p.variants], **extra)
     m = re.fullmatch(r"size_([0-9a-f]{32})/(fit_report\.json|fitted/fit_phase0\.glb|body/body_fitted\.glb)", path)
-    f = db.STORAGE / p.tenant_id / p.id / f"v{p.construction_version}" / "preview" / body / path if m and m[1] in done else None
-    if not f or not f.is_file(): raise HTTPException(404, "no preview")
-    if f.suffix == ".json": r = json.loads(f.read_text()); r.pop("artifacts", None); return JSONResponse(r)      # drop local paths
+    fit = done.get(m[1]) if m else None
+    if fit and m[2] == "fit_report.json" and fit.report: return JSONResponse(fit.report)
+    if not fit or not (f := fits.path(fit, m[2])).is_file(): raise HTTPException(404, "no preview")
     return FileResponse(f, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-cache"})
 
 def own_person(s, shop, xid):
@@ -335,7 +384,7 @@ def body_file(x, path, name=None):      # what the 3D viewer needs to show the b
     raise HTTPException(404, "not found")
 
 # real-life checks: how a real garment fitted a real person, next to what the site said
-Felt = Literal["too tight", "snug", "right", "roomy", "too loose"]; PLACES = ("Chest", "Waist", "Hips", "Upper arm")
+Felt = Literal["too tight", "snug", "right", "roomy", "too loose"]; PLACES = ("Chest", "Waist", "Belly", "Hips", "Upper arm")
 class WearTestIn(In):
     product_id: str; size_id: str; person_id: str; could_wear: bool; felt: dict[Literal[PLACES], Felt] = {}
     preferred: str | None = None      # size id, "none", or null when they did not compare sizes
@@ -349,10 +398,10 @@ def add_wear_test(b: WearTestIn, me: Me, s: S):
     p = own(s, me, b.product_id); z = child(p.sizes, b.size_id, "size"); x = own_person(s, me, b.person_id); best = child(p.sizes, b.preferred, "preferred size").label if b.preferred and b.preferred != "none" else "" if b.preferred else None
     if x.status != "ready": raise HTTPException(409, "this body is not ready yet")
     if z.validated_version != p.construction_version or not z.report["ok"]: raise HTTPException(409, "run a successful garment check first")
-    sizes, body, stretch = advice_inputs(p, x); a = advise(sizes, body, stretch); q = a["sizes"].get(z.id)      # the estimate alone: the simulation is compared separately
+    sizes, body, stretch = advice_inputs(p, x); a = advise(sizes, body, stretch, relaxed=is_relaxed(p.fabric), straps=p.sleeve == "straps"); q = a["sizes"].get(z.id)      # the estimate alone: the simulation is compared separately
     if not q: raise HTTPException(409, "this size has no chest measurement to compare with")
     girth = {"Hips" if k == "Hem" else k: [round(g, 1), round(y, 1)] for k, (g, y) in room(dict(sizes)[z.id], body).items()}      # a hem above the hips is what goes round them
-    done = next((f.status for f in p.previews if f.size_id == z.id and f.body == x.id and f.version == p.construction_version), None)
+    done = next((f.status for f in fits.current(p, x.id) if f.size_id == z.id), None)
     w = WearTest(tenant_id=me.id, size_id=z.id, person_id=x.id, version=p.construction_version, could_wear=b.could_wear, felt=b.felt, preferred=best, note=b.note, simulated=done,
         predicted=dict(title=p.title, size=z.label, fabric=p.fabric, stretch=bool(stretch), fit=q["fit"], recommended=next((y.label for y in p.sizes if y.id == a["recommended"]), None), girth_cm=girth))
     p.wear_tests.append(w); s.commit(); return wear_out(w, visible(me))
@@ -400,15 +449,16 @@ def on_sale(pid: str, s: S):
 OnSale = Annotated[Product, Depends(on_sale)]
 class MyBodyIn(In): build: str = Field(pattern="^(male|female)$"); body_cm: PersonCm; consent: Literal[True]; replace: bool = False
 def fitting_out(p, x):
-    fit = {f.size_id: dict(status=f.status, reason=f.reason) for f in p.previews if f.body == x.id and f.version == p.construction_version}
+    fit = {f.size_id: dict(status=f.status, reason=f.reason) for f in fits.current(p, x.id)}
     js = [j for j in p.jobs if j.person_id == x.id and j.version == p.construction_version]; open_ = [j for j in js if j.status in ("queued", "processing")]; j = (open_ or js[-1:] or [None])[0]
-    return dict(product_id=p.id, status=j.status if j else "none", error_code=j and j.error_code, sizes=fit, waiting={z: j.status for j in open_ for z in ([j.size_id] if j.size_id else [z.id for z in p.sizes if z.id not in fit])})
+    return dict(product_id=p.id, status=j.status if j else "completed" if fit else "none", error_code=j and j.error_code, sizes=fit, jobs={z: job_out(j) for j in open_ for z in ([j.size_id] if j.size_id else [])}, waiting={z: j.status for j in open_ for z in ([j.size_id] if j.size_id else [z.id for z in p.sizes if z.id not in fit])})
 def size_advice(p, x):
     """The size to recommend, known before anything is simulated; see advice.py."""
-    return advise(*advice_inputs(p, x), {f.size_id: f.status for f in p.previews if f.body == x.id and f.version == p.construction_version})
+    return advise(*advice_inputs(p, x), {f.size_id: f.status for f in fits.current(p, x.id)}, is_relaxed(p.fabric), p.sleeve == "straps")
+def is_relaxed(fabric): return FABRIC[fabric].get("fit") == "relaxed"
 def advice_inputs(p, x):      # garment sizes, body and the fabric's stretch limit
-    body = dict((x.report or {}).get("measured_cm") or {}, **{k: v * 100 for k, v in x.body_m.items()})
-    return [(z.id, dict((z.report or {}).get("garment_cm") or {}, **{k: v * 100 for k, v in (z.garment_m or {}).items()})) for z in p.sizes], body, json.loads(FABRICS[p.fabric].read_text()).get("max_stretch")
+    body = dict({k: v for k, v in ((x.report or {}).get("measured_cm") or {}).items() if k != "belly_circumference"}, **{k: v * 100 for k, v in x.body_m.items()})
+    return [(z.id, dict((z.report or {}).get("garment_cm") or {}, **{k: v * 100 for k, v in (z.garment_m or {}).items()})) for z in p.sizes], body, FABRIC[p.fabric].get("max_stretch")
 def busy(s, model, *cond):
     if s.scalar(select(func.count()).select_from(model).where(model.status.in_(("queued", "processing")), *cond)) >= MAX_WAITING: raise HTTPException(429, "too many people are waiting right now; try again in a few minutes")
 CUSTOMERS = select(User.tenant_id).where(User.role == "customer")
@@ -447,8 +497,11 @@ def get_my_fit(p: OnSale, x: Body): return dict(fitting_out(p, x), advice=size_a
 @app.get("/v1/shopping/products/{pid}/fit/{path:path}")
 def my_fit_file(p: OnSale, x: Body, path: str): return fit_file(p, x.id, path, build=x.build)
 @app.get("/static-size-chart", include_in_schema=False)
-def size_chart(fabric: str = DEFAULT_FABRIC):     # a starting set of T-shirt sizes, garment measurements in centimetres
+def size_chart(fabric: str = DEFAULT_FABRIC, category: str = "t_shirt"):     # a starting set of T-shirt sizes, garment measurements in centimetres
     keys = ("chest", "length", "shoulder_width", "sleeve_length", "hem"); check_fabric(fabric)
+    if category != "t_shirt":      # the sizes of the design, if this fabric is worn the same way
+        if category not in TYPES: raise HTTPException(422, "unknown kind of garment")
+        d = TYPES[category]["design"]; same = lambda f: ("max_stretch" in FABRIC[f], is_relaxed(f)); return d["sizes"] if same(fabric) == same(d["fabric"]) else {}
     rows = ((82, 62, 31, 23, 82), (89, 64, 32.5, 24, 89), (96, 66, 34, 25, 96), (103, 68, 35.5, 26, 104)) if "max_stretch" in json.loads(FABRICS[fabric].read_text()) else ((103, 66, 43.5, 21, 104), (111, 68, 45, 22, 112), (119, 70, 46.5, 23, 120), (128, 72, 48, 24, 129))
     return {n: dict(zip(keys, r)) for n, r in zip(("S", "M", "L", "XL"), rows)}
 app.mount("/static", StaticFiles(directory=pathlib.Path(__file__).parent / "static"))

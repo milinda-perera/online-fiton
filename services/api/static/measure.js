@@ -1,7 +1,7 @@
 // Measurement forms with a guide beside them: choosing a field shows where to measure. bodyForm is for people, garmentForm for the sizes of a garment.
 import { h, nice } from './lib.js';
 import { MEASURES, bodyGuide } from './guide.js';
-import { GARMENT, garmentDrawing } from './garment.js';
+import { itemsFor, garmentDrawing, scaled } from './garment.js';
 const IN = 2.54, unit = () => localStorage.unit === 'in' ? 'in' : 'cm', show = v => unit() === 'in' ? +(v / IN).toFixed(2) : v, toCm = v => unit() === 'in' ? +(v * IN).toFixed(1) : +v;
 /** o: items ([key, name, tip, group, min, max]; group '' = needed), mark(i), values (cm), stage (element), help, more, moreHelp, open, head, before, after, submit, focus(key), change(values), send(values, form) */
 function form(o) {
@@ -28,11 +28,13 @@ export function bodyForm(o) {
   const f = form({ ...o, items: MEASURES, mark: i => i + 1, stage: figure, head: pick, focus: k => figure.focus3d(k), help: 'Click any field and the figure shows where the tape goes. You can drag the figure to turn it.', more: 'Add more for a closer match', moreHelp: 'Every measurement you add replaces an estimate. Skip any you are unsure about: a wrong one is worse than none.',
     send: (body_cm, el) => o.onsubmit({ body_cm, build: el.elements.build.value, form: el }) }); f.stop = figure.stop; return f;
 }
-/** One size of a garment. opts: values, stretch, before, submit, onsubmit({garment_cm, form}) */
+/** One size of a garment. opts: values, stretch, sleeve, before, submit, onsubmit({garment_cm, form}) */
 export function garmentForm(o) {
   const stage = h('div', { class: 'flat' }); let drawing, at = null, g = {};
-  const draw = () => { drawing = garmentDrawing({ g, stretch: o.stretch, marks: true, colour: '#ffffff', back: at === 'back_neck_depth', label: 'The garment, with the places to measure' }); drawing.focusMark(at); stage.replaceChildren(drawing); };
-  return form({ ...o, items: GARMENT, mark: i => String.fromCharCode(65 + i), stage, open: true, head: h('span', {}, 'Measure the garment, not a person'), change: v => { g = v; draw(); }, focus: k => { at = k; draw(); }, help: 'Lay the garment flat. Click any field to see where to measure. The drawing takes the shape of your garment as you type.', more: 'Shape it exactly', moreHelp: 'Waist and hips give a dress its shape. Without them the sides run straight from chest to hem. Typical sizes are used for the rest.',
+  const items = itemsFor(o.sleeve).map(m => o.needs?.includes(m[0]) ? [m[0], m[1], m[2], '', m[4], m[5]] : m), needed = new Set(items.filter(m => !m[3]).map(m => m[0]));
+  const sketch = () => { const typed = Object.values(g).some(Boolean); return { ...Object.fromEntries(Object.entries(scaled(o.shape, g.chest)).filter(([k]) => !typed || needed.has(k))), ...g }; };      // starts as a typical garment of this kind; then only what the pattern will really use
+  const draw = () => { drawing = garmentDrawing({ g: sketch(), sleeve: o.sleeve, stretch: o.stretch, marks: true, colour: '#ffffff', back: at === 'back_neck_depth', label: 'The garment, with the places to measure' }); drawing.focusMark(at); stage.replaceChildren(drawing); };
+  return form({ ...o, items, mark: i => String.fromCharCode(65 + i), stage, open: true, head: h('span', {}, 'Measure the garment, not a person'), change: v => { g = v; draw(); }, focus: k => { at = k; draw(); }, help: 'Lay the garment flat. Click any field to see where to measure. The drawing takes the shape of your garment as you type.', more: 'Shape it exactly', moreHelp: 'Waist and hips give a dress its shape. Without them the sides run straight from chest to hem. Typical sizes are used for the rest.',
     send: (garment_cm, el) => o.onsubmit({ garment_cm, form: el }) });
 }
 export const measureList = (cm, measured) => h('dl', { class: 'facts' }, MEASURES.filter(m => cm[m[0]] || measured?.[m[0]]).map(m => [h('dt', {}, m[1]), h('dd', {}, cm[m[0]] ? cm[m[0]] + ' cm' : [measured[m[0]] + ' cm ', h('small', {}, 'estimated')])]));

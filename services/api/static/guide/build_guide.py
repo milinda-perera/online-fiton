@@ -26,8 +26,9 @@ for who in ("female", "male"):
     for a, e in ((S, E), (E, W)):
         ax = (e - a) / np.linalg.norm(e - a); up = np.array([.35, 1., 0]); up -= up @ ax * ax; up /= np.linalg.norm(up); arm += [surface(t, a + (e - a) * f, up) for f in np.linspace(0, 1, 16)]
     x = np.abs(v[:, 0]).max() + .06; neck = lm["head"] - lm["neck_base"]
+    navel = m["belly_circumference"]["level_m"]
     line = dict(stature=[[x, 0, 0], [x, H, 0]], chest_circumference=girdle(M.torso_loop(t, lv["chest"]), lv["chest"], True), waist_circumference=girdle(M.torso_loop(t, lv["waist"]), lv["waist"], True), hip_circumference=girdle(M.torso_loop(t, lv["hip"]), lv["hip"], True),
-        underbust_circumference=girdle(M.torso_loop(t, lv["chest"] - ub), lv["chest"] - ub, True), shoulder_width=[p for p in across if p is not None], upper_arm_circumference=ring(t, S, E, .12), neck_circumference=ring(t, lm["neck_base"], lm["head"], .3 * np.linalg.norm(neck)),
+        belly_circumference=girdle(M.torso_loop(t, navel), navel, True), underbust_circumference=girdle(M.torso_loop(t, lv["chest"] - ub), lv["chest"] - ub, True), shoulder_width=[p for p in across if p is not None], upper_arm_circumference=ring(t, S, E, .12), neck_circumference=ring(t, lm["neck_base"], lm["head"], .3 * np.linalg.norm(neck)),
         back_length=[p for p in spine if p is not None], arm_length=[p for p in arm if p is not None], wrist_circumference=ring(t, E, W, np.linalg.norm(W - E) - .015), inseam=[[0, crotch, .02], [0, 0, .02]], thigh_circumference=leg(crotch - .03 * H), calf_circumference=leg(calf * H))
     view = dict(shoulder_width="back", back_length="back", arm_length="side")
     out = {k: dict(line=np.round(thin(np.array(p, float)) if len(p) > 2 else np.array(p), 4).tolist(), view=view.get(k, "front"), closed=k.endswith("circumference")) for k, p in line.items()}

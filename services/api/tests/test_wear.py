@@ -28,3 +28,17 @@ def test_private_and_deleted_with_product_and_shop(c, setup):
     assert c.delete(f"/v1/products/{p['id']}", headers=h).status_code == 204 and c.get(U, headers=h).json() == []
     p = product(c, h); check(c, h, p); assert c.post(U, json=body(p, x), headers=h).status_code == 201 and c.delete("/v1/shop", headers=h).status_code == 204
     with db.Session() as s: assert not s.scalars(A.select(db.WearTest)).all()
+def test_restart_does_not_use_up_tries_and_queue_place(c):      # stopping the site is not a crash; the page can say how many try-ons are first
+    from test_api import product, shop; _, h = shop(c); p = product(c, h, ("S", "M")); u = f"/v1/products/{p['id']}"; c.post(u + "/digitize", headers=h); worker.main(once=True); z = c.get(u, headers=h).json()["sizes"]
+    a, b = (c.post(u + "/preview", json=dict(size_id=x["id"], person_id="male"), headers=h).json() for x in z[:2]); assert (a["ahead"], b["ahead"]) == (0, 1)
+    def crash(asked):
+        with db.Session() as s: assert worker.claim(s, "preview") == a["id"]
+        if asked: worker.stopped("preview").touch()
+        worker.recover("preview"); return c.get(f"/v1/jobs/{a['id']}", headers=h).json()
+    assert [crash(True)["retries"] for _ in range(4)] == [0] * 4 and crash(False)["retries"] == 1 and not worker.stopped("preview").exists()
+def test_try_ons_run_side_by_side_and_stop_cleanly(tmp_path):      # a real worker process with a pretend simulation
+    import os, pathlib, signal, subprocess, sys, time
+    code = "import sys, time, pathlib; sys.path.insert(0, '.'); import worker as w; w.device = lambda: 'cpu'; w.recover = lambda k: None; w.free_mb = lambda: 9999; ids = iter(['a', 'b']); w.claim = lambda s, k: next(ids, None); n = w.time.sleep; w.time.sleep = lambda t: n(min(t, .1)); w.run_preview = lambda j: (pathlib.Path(sys.argv[1], j).touch(), n(30)); w.main('preview')"
+    q = subprocess.Popen([sys.executable, "-c", code, str(tmp_path)], cwd=pathlib.Path(worker.__file__).parent, env=dict(os.environ, VFP_DATA=str(tmp_path / "data")), stderr=subprocess.DEVNULL); end = time.time() + 20
+    while time.time() < end and not ((tmp_path / "a").exists() and (tmp_path / "b").exists()): time.sleep(.1)
+    assert (tmp_path / "a").exists() and (tmp_path / "b").exists(); q.send_signal(signal.SIGTERM); assert q.wait(5) == 0 and (tmp_path / "data/stopped-preview").exists()

@@ -9,18 +9,18 @@
   },
   "fit_quality": {
     "errors_m": {
-      "chest_circumference": -0.0004905627292768333,
-      "hip_circumference": 0.0002872047840547509,
-      "stature": 3.9339065560639597e-07,
-      "waist_circumference": -0.00033159731973952944
+      "chest_circumference": -0.0004906614720386893,
+      "hip_circumference": 0.00028721405742437867,
+      "stature": 2.741813660556147e-07,
+      "waist_circumference": -0.00033167799813282883
     },
     "initial_errors_m": {
-      "chest_circumference": -0.035769281530267594,
-      "hip_circumference": -0.05867597331901464,
-      "stature": -0.023828351497650058,
-      "waist_circumference": -0.047145969810156285
+      "chest_circumference": -0.035769314573817046,
+      "hip_circumference": -0.058675972484676264,
+      "stature": -0.023828411102294833,
+      "waist_circumference": -0.047145960823662514
     },
-    "max_abs_error_m": 0.0004905627292768333,
+    "max_abs_error_m": 0.0004906614720386893,
     "status": "accepted"
   },
   "geometry": {
@@ -28,7 +28,7 @@
     "forward_axis": "+Z",
     "handedness": "right",
     "origin": "feet-centre on y=0",
-    "sha256": "1d8f1c1779a0e60d6bd11eec233abdc68a82f7e040f94ef95e34b693afb97374",
+    "sha256": "33d0285d93fef1571a856505b18ba476457a1e12a93e4c88c51bf249833b5590",
     "triangle_count": 27420,
     "units": "m",
     "up_axis": "Y",
@@ -37,86 +37,136 @@
   },
   "landmarks_m": {
     "elbow_L": [
-      0.3235744535923004,
-      1.1190557777881622,
-      0.022400643676519394
+      0.323574423789978,
+      1.1190557181835175,
+      0.022400645539164543
     ],
     "elbow_R": [
-      -0.3235744535923004,
-      1.1190557777881622,
-      0.022400641813874245
+      -0.323574423789978,
+      1.1190557181835175,
+      0.022400643676519394
     ],
     "head": [
       -1.1293777005605825e-21,
-      1.500563621520996,
-      0.03527381271123886
+      1.5005635619163513,
+      0.03527382016181946
+    ],
+    "navel": [
+      0.0,
+      1.0104215294122696,
+      0.14486193656921387
     ],
     "neck_base": [
-      5.0993899540111205e-21,
-      1.398697316646576,
-      0.0026417579501867294
+      5.09939924363714e-21,
+      1.3986972570419312,
+      0.0026417593471705914
     ],
     "pelvis": [
-      6.120839556343873e-27,
-      0.8962955474853516,
-      0.018403133377432823
+      -2.9933327048611293e-27,
+      0.8962954953312874,
+      0.018403131514787674
     ],
     "shoulder_L": [
       0.15268240869045258,
-      1.3129738569259644,
-      0.01800239086151123
+      1.3129737675189972,
+      0.01800239272415638
     ],
     "shoulder_R": [
       -0.15268240869045258,
-      1.3129738569259644,
-      0.01800239086151123
+      1.3129737675189972,
+      0.01800239272415638
+    ],
+    "waist_back": [
+      -1.5814294213555938e-20,
+      1.0165726691484451,
+      -0.0022036200389266014
     ],
     "wrist_L": [
       0.43740710616111755,
-      1.005179449915886,
+      1.0051793903112411,
       0.16977040469646454
     ],
     "wrist_R": [
       -0.43740710616111755,
-      1.005179449915886,
+      1.0051793903112411,
       0.16977040469646454
     ]
   },
   "measurements": {
+    "arm_length": {
+      "method": "shoulder joint to elbow to wrist joint, plus the arm's radius up to the shoulder tip",
+      "unit": "m",
+      "value": 0.5192027633472239
+    },
+    "back_length": {
+      "method": "neck base joint to waist joint, plus 1.5 cm for the curve of the back",
+      "unit": "m",
+      "value": 0.39712458789348604
+    },
+    "belly_circumference": {
+      "method": "torso perimeter level with the belly button, tape spanning hollows",
+      "unit": "m",
+      "value": 0.7939168335937663
+    },
+    "calf_circumference": {
+      "method": "largest leg perimeter below the knee",
+      "unit": "m",
+      "value": 0.3550078806169102
+    },
     "chest_circumference": {
       "method": "soft-max (tau 3 mm) torso-only loop perimeter between armpit-0.07H and armpit-0.005H",
       "unit": "m",
-      "value": 0.8995094372707232
+      "value": 0.8995093385279613
     },
     "hip_circumference": {
       "method": "soft-max (tau 3 mm) torso loop perimeter between crotch+0.03H and 0.57H",
       "unit": "m",
-      "value": 0.9802872047840547
+      "value": 0.9802872140574244
+    },
+    "inseam": {
+      "method": "height of the crotch above the floor",
+      "unit": "m",
+      "value": 0.7762220039851964
+    },
+    "neck_circumference": {
+      "method": "smallest perimeter square to the neck, below the jaw",
+      "unit": "m",
+      "value": 0.2957507075846256
     },
     "shoulder_width": {
       "method": "joint distance + upper arm thickness",
       "unit": "m",
-      "value": 0.39020150113234636
+      "value": 0.3902014898965029
     },
     "stature": {
       "method": "bbox_y_extent",
       "unit": "m",
-      "value": 1.6500003933906555
+      "value": 1.650000274181366
+    },
+    "thigh_circumference": {
+      "method": "leg perimeter 3% of the height below the crotch",
+      "unit": "m",
+      "value": 0.543313381521727
     },
     "underbust_circumference": {
       "method": "smallest torso perimeter 5-8 cm below the chest line",
       "unit": "m",
-      "value": 0.7554976998437104
+      "value": 0.7554976036993978
     },
     "upper_arm_circumference": {
       "method": "arm perimeter 12 cm below the shoulder joint",
       "unit": "m",
-      "value": 0.2665223024284483
+      "value": 0.266522267130005
     },
     "waist_circumference": {
       "method": "soft-min (tau 3 mm) torso loop perimeter in 0.58-0.68 stature",
       "unit": "m",
-      "value": 0.7396684026802605
+      "value": 0.7396683220018672
+    },
+    "wrist_circumference": {
+      "method": "arm perimeter 1.5 cm above the wrist joint",
+      "unit": "m",
+      "value": 0.14962440536991173
     }
   },
   "model": {
@@ -128,20 +178,20 @@
   },
   "phenotype_params": {
     "age": 0.5,
-    "cupsize": 0.6082978060782962,
+    "cupsize": 0.6082978439684464,
     "firmness": 0.65,
     "gender": 1.0,
-    "height": 0.5834443159648909,
-    "local:measure-bust-circ-incr": -0.0025128284580316117,
-    "local:measure-hips-circ-incr": -0.32481927068285643,
-    "local:measure-underbust-circ-incr": 0.16696096075164552,
-    "local:measure-waist-circ-incr": 0.2629745889002846,
-    "local:stomach-tone-incr": -0.0008038221540382463,
-    "local:torso-scale-depth-incr": 0.0060124300775264905,
-    "local:torso-scale-horiz-incr": 0.005077379357609938,
-    "muscle": 0.502016676699995,
+    "height": 0.583444241486947,
+    "local:measure-bust-circ-incr": -0.0025128082764295056,
+    "local:measure-hips-circ-incr": -0.32481859333622476,
+    "local:measure-underbust-circ-incr": 0.16696069092123217,
+    "local:measure-waist-circ-incr": 0.2629744562717684,
+    "local:stomach-tone-incr": -0.0008038307781061598,
+    "local:torso-scale-depth-incr": 0.00601241489371513,
+    "local:torso-scale-horiz-incr": 0.00507737466867912,
+    "muscle": 0.5020165999532225,
     "proportions": 0.7,
-    "weight": 0.9106787273226948
+    "weight": 0.9106785046865371
   },
   "pose": "anny_rest_A_like",
   "schema_version": "1.0",
@@ -152,10 +202,10 @@
     "waist_circumference": 0.74
   },
   "timing_s": {
-    "fit": 13.55617070198059,
+    "fit": 3.2497873306274414,
     "fit_evals": 4,
-    "generate": 0.27752685546875,
-    "measure": 0.4248325824737549,
+    "generate": 0.36775660514831543,
+    "measure": 0.059893131256103516,
     "model_load": null
   }
 }

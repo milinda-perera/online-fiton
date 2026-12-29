@@ -45,6 +45,12 @@
      "minimum": 0.6,
      "maximum": 1.7
     },
+    "belly_circumference": {
+     "type": "number",
+     "minimum": 0.5,
+     "maximum": 1.8,
+     "description": "optional; around the middle, level with the belly button"
+    },
     "underbust_circumference": {
      "type": "number",
      "minimum": 0.5,

@@ -1,6 +1,7 @@
 """Run one Newton cloth solver (style3d | xpbd | vbd) on the Phase-0 garment+body, CPU only.
 usage: run_newton.py SOLVER FRAMES ITERS OUTNAME"""
-import sys, os, time, json, pathlib, resource, numpy as np
+import sys, os, time, json, pathlib, resource, collections, numpy as np
+if os.environ.get("VFP_DIE_WITH_PARENT"): import ctypes; ctypes.CDLL(None).prctl(1, 9)      # Linux: a simulation whose worker is gone would only waste time and write into the folder of the next one
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import warp as wp, newton
 from newton.solvers import style3d
@@ -103,6 +104,7 @@ def settled(p, last, calm):
     now = (p, share_over(p)); ok = last is not None and np.isfinite(p).all() and np.percentile(np.linalg.norm(p - last[0], axis=1), 99) < 0.0015 and abs(now[1] - last[1]) < 0.0005 and not 0.007 < now[1] < 0.014
     return now, calm + 1 if ok else 0
 last, calm = None, 0
+recent = collections.deque(maxlen=20)      # positions in the last third of a second: metrics.py tells cloth that still travels from a crease that only trembles
 log = []; t0 = time.time(); cpu0 = time.process_time()
 def simulate_frame():
     global s0, s1
@@ -125,7 +127,9 @@ for f in range(1 if graph else 0, FRAMES):
     if graph: wp.capture_launch(graph)
     else: simulate_frame()
     if SETTLE and f % 10 == 9 and f >= 49: last, calm = settled(s0.particle_q.numpy(), last, calm)
+    if SETTLE and f >= 30 or f >= FRAMES - 20: recent.append(s0.particle_q.numpy())
     done = calm >= 2 or f == FRAMES - 1
+    if done or f % (20 if graph else 5) == (19 if graph else 4): (A / f"{OUTN}.progress").write_text(f"{1 if done else (f + 1) / FRAMES:.3f}")      # read by the site's progress bar; on the card only where the loop waits for it anyway
     if f % 20 == 19 or done:
         p = s0.particle_q.numpy(); v = s0.particle_qd.numpy()
         log.append(dict(frame=f+1, wall=round(time.time()-t0, 2), vmax=float(np.abs(v).max()), finite=bool(np.isfinite(p).all())))
@@ -133,8 +137,9 @@ for f in range(1 if graph else 0, FRAMES):
         if done or not np.isfinite(p).all(): break
 wall = time.time() - t0
 p = s0.particle_q.numpy()
+h = np.array(recent); wander = np.linalg.norm(h - h.mean(0), axis=2).max(0)      # how far each point got from its average place
 out = A / OUTN; out.mkdir(exist_ok=True, parents=True)
-np.savez_compressed(out/"part.npz", welded_positions=p.astype(np.float32), welded_velocities=s0.particle_qd.numpy().astype(np.float32), welded_tris=P["wtris"].astype(np.int32), panel_tris=P["panel_tris"].astype(np.int32),
+np.savez_compressed(out/"part.npz", welded_positions=p.astype(np.float32), welded_velocities=s0.particle_qd.numpy().astype(np.float32), wander_m=wander.astype(np.float32), wander_frames=len(h), welded_tris=P["wtris"].astype(np.int32), panel_tris=P["panel_tris"].astype(np.int32),
                     rest2d=P["rest2d"].astype(np.float32), old2new=P["old2new"].astype(np.int32))
 os.replace(out/"part.npz", out/"result.npz")       # complete before anyone waiting can see it
 json.dump(dict(solver=SOLVER, frames=log[-1]["frame"], iterations=ITER, substeps=sub, fps=fps, wall_s=wall, cpu_s=time.process_time()-cpu0, log=log,
