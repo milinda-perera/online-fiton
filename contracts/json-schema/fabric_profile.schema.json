@@ -1,0 +1,61 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "FabricProfile",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "name",
+  "calibration",
+  "areal_density_kg_m2",
+  "solver_params"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "1.0"
+  },
+  "name": {
+   "type": "string"
+  },
+  "calibration": {
+   "type": "object",
+   "required": [
+    "status"
+   ],
+   "properties": {
+    "status": {
+     "enum": [
+      "uncalibrated",
+      "calibrated"
+     ]
+    },
+    "method": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "areal_density_kg_m2": {
+   "type": "number",
+   "exclusiveMinimum": 0,
+   "maximum": 1.5
+  },
+  "solver_params": {
+   "type": "object"
+  },
+  "stretch": {
+   "type": "boolean",
+   "description": "false = non-stretch: sizes smaller than the body anywhere are rejected before simulation"
+  },
+  "max_stretch": {
+   "type": "number",
+   "exclusiveMinimum": 0,
+   "maximum": 2,
+   "description": "stretch fabrics: a size needing more than this anywhere is rejected (0.5 = 50%)"
+  }
+ }
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Virtual fitting MVP</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#e6ece9;color:#15231e;font:15px/1.45 Inter,"Segoe UI",system-ui,sans-serif}canvas{display:block}#hud{position:fixed;top:14px;left:14px;width:320px;max-height:calc(100% - 28px);overflow:auto;box-sizing:border-box;background:#fffffff2;padding:14px 16px;border-radius:12px;box-shadow:0 4px 20px #15231e1f}
+#hud>b{display:none}.lbl{display:block;font-size:13px;color:#586b63;margin:8px 0 4px}.lbl:first-child{margin-top:0}button{font:inherit;font-size:14px;margin:0 5px 5px 0;padding:6px 12px;border:1px solid #c3d0ca;border-radius:7px;background:#fff;color:inherit;cursor:pointer}button:hover{border-color:#0f5c4a}button.on{background:#0f5c4a;border-color:#0f5c4a;color:#fff}:focus-visible{outline:3px solid #f2b705;outline-offset:1px}
+#vw{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#fffffff2;padding:5px;border-radius:10px;box-shadow:0 4px 20px #15231e1f;white-space:nowrap}#vw button{margin:0 1px;border-color:transparent}#rep{margin-top:10px;padding-top:10px;border-top:1px solid #d9e2de}table{border-collapse:collapse;margin:8px 0}td{padding:2px 14px 2px 0}summary{cursor:pointer;color:#0f5c4a;margin-top:6px}ul{padding-left:18px;margin:6px 0}
+.warn{color:#7a4b00;font-size:13px;margin:6px 0 0}.embed #hud{width:auto;top:auto;bottom:14px;padding:0;background:none;box-shadow:none;border-radius:0;pointer-events:none}.embed #hud>:not(#vw):not(#note){display:none}.embed #vw{pointer-events:auto}.embed #note:not(:empty){position:fixed;top:12px;left:12px;background:#fdf0d0;padding:8px 12px;border-radius:8px}@media(max-width:640px){#hud{width:auto;right:14px;max-height:38%}}</style>
+<script type="importmap">{"imports":{"three":"../../phase0/s8_viewer/node_modules/three/build/three.module.js","three/addons/":"../../phase0/s8_viewer/node_modules/three/examples/jsm/"}}</script></head>
+<body><div id="hud"><span id="whorow" hidden><span class="lbl">Body</span><span id="who"></span></span><span id="colrow" hidden><span class="lbl">Colour</span><span id="cols"></span></span><span class="lbl">Size</span><span id="sizes"></span><span id="vw"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="back">Back</button></span>
+<div id="rep">loading…</div><div id="note" class="warn"></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const asked = new URLSearchParams(location.search).get('out') || '../out_male', PRODUCT = /^\/v1\/products\/[0-9a-f]{32}\/preview\/((fe)?male(_[sl])?|[0-9a-f]{32})$/, PERSON = /^\/v1\/people\/[0-9a-f]{32}\/view$/, STORE = /^\/v1\/shopping\/(body\/view|products\/[0-9a-f]{32}\/fit)$/;
+const OUT = PRODUCT.test(asked) || PERSON.test(asked) || STORE.test(asked) || /^\.\.\/out\w*$/.test(asked) ? asked : '../out_male';      // only our own folders: report text is put into the page
+const headers = {}, base = OUT.replace(/\/preview\/\w+$/, '/preview')      // the login cookie is sent by the browser;
+if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
+const bodies = list => { document.getElementById('whorow').hidden = !list.length; for (const [n, o] of list) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', o === OUT); b.onclick = () => { const q = new URLSearchParams(location.search); q.set('out', o); location.search = q; }; document.getElementById('who').appendChild(b); } };
+if (!OUT.startsWith('/v1/')) { const s = OUT.includes('stretch') ? 'stretch_' : ''; bodies([['Male', `../out_${s}male`], ['Female', `../out_${s}female`]]); }
+const colour = /^#[0-9a-f]{6}$/i.test(new URLSearchParams(location.search).get('colour') || '') ? new URLSearchParams(location.search).get('colour') : null;   // visual variant only: no re-simulation
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe6ece9);
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 20);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 1.1)); const k = new THREE.DirectionalLight(0xffffff, 2); k.position.set(1.5, 2.5, 2.5); scene.add(k); const k2 = new THREE.DirectionalLight(0xffffff, 1.5); k2.position.set(-1.5, 2.5, -2.5); scene.add(k2);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0, 1.1, 0);
+const views = { front: [0, 1.2, 3.2], side: [3.2, 1.2, 0], back: [0, 1.2, -3.2] };
+document.querySelectorAll('#vw button').forEach(b => b.onclick = () => { cam.position.set(...views[b.dataset.v]); ctl.update(); }); cam.position.set(...views.front); ctl.update();
+let cur = null; // ---- colour and print: visual only, never re-simulated. The garment GLB has one mesh per panel with UVs in metres (u = x + 0.5, v = y down).
+let variant = null, dressing = 0; const prints = {};
+function printTexture(v) {
+  return prints[v.id] ??= (async () => {
+    const r = await fetch(`${base.replace(/\/(preview|fit)$/, '')}/variants/${v.id}/print?v=${v.print.version}`, { headers }); if (!r.ok) throw Error('print ' + r.status);
+    const im = await createImageBitmap(await r.blob()), k = Math.min(1, 2044 / Math.max(im.width, im.height)), c = document.createElement('canvas'), w = Math.max(1, Math.round(im.width * k)), hgt = Math.max(1, Math.round(im.height * k));
+    c.width = w + 4; c.height = hgt + 4; c.getContext('2d').drawImage(im, 2, 2, w, hgt);        // 2 px clear border: everything outside the print stays empty
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return { t, w, hgt };
+  })();
+}
+async function dress() {
+  const me = ++dressing, root = cur, meshes = []; let col = variant?.colour ?? colour, note = '';
+  root.traverse(o => { if (o.isMesh && o.material.name.startsWith('garment')) { if (col) o.material.color.set(col); meshes.push(o); } });
+  if (variant?.print && meshes.length) {
+    const p = variant.print, panel = meshes.find(o => o.name === 'garment_' + p.side || o.parent?.name === 'garment_' + p.side);
+    if (!panel?.geometry.attributes.uv) note = 'This result was made before prints were supported. Run Try on again to see the print.';
+    else try {
+      const { t, w, hgt } = await printTexture(variant); if (me !== dressing || root !== cur) return;
+      const uv = panel.geometry.attributes.uv, s = p.side === 'back' ? -1 : 1, W = p.width_cm / 100, H = W * hgt / w; let neck = Infinity;
+      for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - 0.5) < 0.012) neck = Math.min(neck, uv.getY(i));
+      const q = new Float32Array(uv.count * 2);
+      for (let i = 0; i < uv.count; i++) {
+        q[2 * i] = (2 + w * ((s * (uv.getX(i) - 0.5) - p.x_cm / 100) / W + 0.5)) / (w + 4); q[2 * i + 1] = (2 + hgt * ((uv.getY(i) - neck - p.top_cm / 100) / H)) / (hgt + 4);
+      }
+      const g = panel.geometry.clone(); g.setAttribute('uv', new THREE.BufferAttribute(q, 2)); root.userData.print?.removeFromParent();
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.9 })); m.name = 'print'; panel.add(m); root.userData.print = m;
+    } catch (e) { note = 'The print could not be loaded.'; }
+  } else if (root.userData.print) { root.userData.print.removeFromParent(); root.userData.print = null; }
+  document.getElementById('note').textContent = note;
+}
+function chooseVariant(v) { variant = v; document.querySelectorAll('#cols button').forEach(b => b.classList.toggle('on', b.dataset.id === v.id)); if (cur) dress(); }
+const loader = new GLTFLoader(); loader.setRequestHeader(headers); let labels = {};
+const getJson = async p => { const r = await fetch(`${OUT}/${p}`, { headers }); if (!r.ok) { document.getElementById('rep').textContent = 'No try-on result here yet.'; document.title = 'NO RESULT'; throw Error(p + ' ' + r.status); } return r.json(); };
+const skin = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.80, 0.62, 0.52), roughness: 0.8 });
+function showBody(size) {   // impossible / failed: the person only, no garment
+  loader.load(`${OUT}/size_${size}/body/body_fitted.glb`, g => {
+    if (size !== wanted) return;
+    g.scene.traverse(o => { if (o.isMesh) { o.geometry.computeVertexNormals(); o.material = skin; } });
+    if (cur) scene.remove(cur); cur = g.scene; scene.add(cur); document.title = 'BODY ONLY ' + size;
+  });
+}
+let wanted = null;
+async function show(size) {
+  wanted = size;
+  document.querySelectorAll('#sizes button').forEach(b => b.classList.toggle('on', b.dataset.size === size));
+  const rep = await getJson(`size_${size}/fit_report.json`); if (size !== wanted) return; const label = labels[size] ?? size;
+  if (rep.status === 'body_only') {
+    showBody(size); const t = document.createElement('table'), names = { stature: 'height', underbust_circumference: 'underbust' };
+    for (const [k, v] of Object.entries(rep.measured_cm)) { const r = t.insertRow(); r.insertCell().textContent = names[k] ?? k.replace('_circumference', '').replace('_', ' '); r.insertCell().textContent = v.toFixed(1) + ' cm'; r.insertCell().textContent = rep.asked_cm[k] ? `asked ${rep.asked_cm[k]}` : 'estimated'; }
+    document.getElementById('rep').replaceChildren(t); if (rep.max_error_cm > 1) document.getElementById('note').textContent = `This body is only a close match: up to ${rep.max_error_cm} cm off.`; return;
+  }
+  if (rep.status === 'does_not_fit') {
+    showBody(size);
+    document.getElementById('rep').innerHTML = `<div style="font-size:20px;color:#b00020"><b>IMPOSSIBLE</b></div><div>Size ${label} cannot be worn by this person: ${rep.stretch_fabric ? 'it needs more stretch than this fabric has' : 'the fabric does not stretch'}.</div>` + (rep.impossible_reason ? `<div>${rep.impossible_reason}.</div>` : '<div>Too small at:</div>') + '<ul>' +
+      rep.too_small.map(t => `<li>${t.where} by <b>${t.short_by_cm} cm</b></li>`).join('') + '</ul><div class="warn">' + (rep.impossible_reason ? 'Decided by simulating the shirt on this body.' : 'Checked on the flat pattern; not simulated.') + '</div>';
+    return;
+  }
+  if (rep.status === 'failed') { showBody(size); document.getElementById('rep').innerHTML = `<div><b>Size ${label}: simulation failed</b></div><div class="warn">${rep.simulation.failure || ''}</div>`; return; }
+  loader.load(`${OUT}/size_${size}/fitted/fit_phase0.glb`, g => { if (size !== wanted) return; if (cur) scene.remove(cur); cur = g.scene; scene.add(cur); dress().then(() => document.title = 'LOADED ' + size); });
+  const f = v => v == null ? 'n/a' : (v * 100).toFixed(1) + ' cm', pc = v => v == null ? 'n/a' : (v > 0 ? '+' : '') + v.toFixed(0) + '%';
+  document.getElementById('rep').innerHTML = `<div style="font-size:17px;color:#13603f"><b>Can be worn</b></div><div class="warn">An estimate: ${rep.confidence.level} confidence.</div><details><summary>Technical details</summary><div>${rep.fabric}</div><table>` +
+    Object.entries(rep.ease).map(([n, e]) => `<tr><td>${n.split('_(')[0]} ease</td><td>${f(e.ease_m)}</td><td>${pc(e.ease_pct)}</td></tr>`).join('') + '</table>' +
+    `<div>penetration ${(rep.simulation.penetration.max_depth_m * 1000).toFixed(1)} mm · sim ${rep.simulation.wall_s.toFixed(0)} s (${(rep.simulation.device || 'cpu').startsWith('cuda') ? 'GPU' : 'CPU'})</div>` +
+    '<ul class="warn">' + rep.confidence.reasons.concat(rep.limitations.filter(l => l.startsWith('Dressing'))).map(r => `<li>${r}</li>`).join('') + '</ul><div class="warn">Ease is a geometric difference, not a comfort or exact-fit claim.</div></details>';
+}
+const sum = await getJson('summary.json'); labels = sum.labels ?? {}; if (sum.bodies) bodies(sum.bodies.map(b => [b.name, base + '/' + b.id]));
+if (sum.variants?.length) {
+  document.getElementById('colrow').hidden = false; const want = new URLSearchParams(location.search).get('variant');
+  for (const v of sum.variants) { const b = document.createElement('button'); b.textContent = v.name; b.dataset.id = v.id; b.style.borderBottom = '4px solid ' + v.colour; b.onclick = () => chooseVariant(v); document.getElementById('cols').append(b); }
+  chooseVariant(sum.variants.find(v => v.id === want) ?? sum.variants[0]);
+}
+for (const s of Object.keys(sum.sizes)) { const b = document.createElement('button'); b.textContent = labels[s] ?? s; b.dataset.size = s; b.onclick = () => show(s); document.getElementById('sizes').appendChild(b); }
+show(new URLSearchParams(location.search).get('size') ?? Object.keys(sum.sizes)[1] ?? Object.keys(sum.sizes)[0]);
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(() => { ctl.update(); renderer.render(scene, cam); });
+</script></body></html>

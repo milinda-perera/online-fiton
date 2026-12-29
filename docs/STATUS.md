@@ -1,0 +1,31 @@
+# Status, 2026-12-29 (read this first; reasons are in DECISIONS.md, the plan in ../project.md)
+
+## Where we are
+| Phase | State |
+|---|---|
+| 0-1 body, T-shirt, viewer | Works. Fabric profiles are not calibrated against real cloth |
+| 2 garments | Works. No DXF/SVG pattern import |
+| 3 customer body, try-on | Works, with size recommendation (`services/api/advice.py`); only the chosen size is simulated |
+| 4 SaaS | Started: accounts, creator and customer roles |
+| 5 more garments | Stretch long sleeves and simple dresses work |
+
+## Run and test
+- Site: `services/api/run.sh`, then http://localhost:8000. Development only, listens on this computer only.
+- Service tests (38 pass): `cd services/api && .venv/bin/python -m pytest -q tests`. They use temporary data.
+- Geometry tests: `cd phase1 && ../phase0/.venv/bin/python -m pytest -q tests ../phase0/tests/test_tailor.py ../phase0/tests/test_phase0.py ../phase0/tests/test_person_body.py`.
+- Known failure: `test_wearable_sizes_do_not_stretch[female]` expects size S to be impossible on Female M; the simulation says it can be worn. The user has not decided which is right. Do not loosen the fit limits to change it.
+- Try-on, one size alone: 52 and 59 s in two runs (82 s before the speed work).
+
+## Take care
+- The project is not a git repository. `services/api/data/dev.db` holds the user's real products and accounts: back it up before restarting with changes (`dev.backup-before-*.db`).
+- Changes in `phase0/` and `phase1/` affect the running site at once; `app.py`, `db.py`, `advice.py` and `worker.py` need a restart. Check first that no job is queued or processing.
+- Changing `vfp/anny_adapter.py`, `vfp/measure.py`, `vfp/fitcheck.py` or `s1_body/run_s1_s3.py` makes the cached sample bodies stale: refresh the `cache_key` files.
+- After changing shared page code, check the body form, fit-model form and garment form in a browser.
+
+## Next: proposed, NOT yet approved by the user
+1. Real-life check: 2-3 measured garments worn by a few people, with a page to record the results next to what the site said.
+2. Show centimetres instead of "Tight" and "Loose" on the shop page until then. project.md section 11 forbids such labels from girths alone, and the size advice of 2026-12-29 uses them.
+3. Rest of Phase 4: email confirmation and password reset (need an email service), hosting, quotas and billing, staff accounts, activity log, operations page.
+4. Phase 5: sleeveless dresses, then skirts and trousers.
+
+Other ideas offered: tight/loose colour map on the 3D view; clothes for the bare body before going public (added underwear was removed at the user's request because it squeezed the body).

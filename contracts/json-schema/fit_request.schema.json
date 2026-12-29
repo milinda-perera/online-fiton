@@ -1,0 +1,113 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "FitRequest",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "measurements_m"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": "1.0"
+  },
+  "gender": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1,
+   "description": "Anny phenotype axis, 0..1 (not a medical/identity claim)"
+  },
+  "measurements_m": {
+   "type": "object",
+   "required": [
+    "stature",
+    "chest_circumference",
+    "waist_circumference",
+    "hip_circumference"
+   ],
+   "properties": {
+    "stature": {
+     "type": "number",
+     "minimum": 1.2,
+     "maximum": 2.3
+    },
+    "chest_circumference": {
+     "type": "number",
+     "minimum": 0.6,
+     "maximum": 1.6
+    },
+    "waist_circumference": {
+     "type": "number",
+     "minimum": 0.5,
+     "maximum": 1.6
+    },
+    "hip_circumference": {
+     "type": "number",
+     "minimum": 0.6,
+     "maximum": 1.7
+    },
+    "underbust_circumference": {
+     "type": "number",
+     "minimum": 0.5,
+     "maximum": 1.5,
+     "description": "optional; tape directly under the bust"
+    },
+    "shoulder_width": {
+     "type": "number",
+     "minimum": 0.28,
+     "maximum": 0.65,
+     "description": "optional; across the back, shoulder tip to shoulder tip"
+    },
+    "upper_arm_circumference": {
+     "type": "number",
+     "minimum": 0.18,
+     "maximum": 0.6,
+     "description": "optional"
+    },
+    "neck_circumference": {
+     "type": "number",
+     "minimum": 0.24,
+     "maximum": 0.6,
+     "description": "optional; around the neck"
+    },
+    "back_length": {
+     "type": "number",
+     "minimum": 0.28,
+     "maximum": 0.6,
+     "description": "optional; bone at the base of the neck to the waist"
+    },
+    "arm_length": {
+     "type": "number",
+     "minimum": 0.4,
+     "maximum": 0.8,
+     "description": "optional; shoulder tip over the elbow to the wrist"
+    },
+    "wrist_circumference": {
+     "type": "number",
+     "minimum": 0.11,
+     "maximum": 0.26,
+     "description": "optional; around the wrist"
+    },
+    "inseam": {
+     "type": "number",
+     "minimum": 0.5,
+     "maximum": 1.1,
+     "description": "optional; crotch to floor"
+    },
+    "thigh_circumference": {
+     "type": "number",
+     "minimum": 0.35,
+     "maximum": 1.0,
+     "description": "optional; fullest part of the thigh"
+    },
+    "calf_circumference": {
+     "type": "number",
+     "minimum": 0.22,
+     "maximum": 0.65,
+     "description": "optional; fullest part of the calf"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "additionalProperties": false
+}

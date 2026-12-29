@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "name": "cotton_jersey_v0",
+  "calibration": {"status": "uncalibrated", "method": null, "note": "Solver defaults from Phase 0. Replace via measured stretch/bend tests (e.g. ASTM D4964 stretch, cantilever bending) before any fit claim."},
+  "areal_density_kg_m2": 0.18,
+  "solver_params": {"style3d": {"tri_aniso_ke": [100.0, 100.0, 10.0], "edge_aniso_ke": [2e-5, 1e-5, 5e-6]}}
+}

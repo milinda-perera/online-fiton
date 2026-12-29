@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "name": "woven_nonstretch_v0",
+  "stretch": false,
+  "calibration": {
+    "status": "uncalibrated",
+    "method": null,
+    "note": "Assumed non-stretch woven (e.g. poplin): stretch stiffness 1e4, bending 100x jersey, body contact 1e4, 12 solver iterations (4 iterations was marginally stable and failed some cases at random). Bench, 6 bodies x 4 sizes: 17 cases pass the flat-pattern fit check; 17/17 simulate with 0 mm penetration in two repeats, mean stretch p95 1.3%. Not measured."
+  },
+  "areal_density_kg_m2": 0.15,
+  "solver_params": {
+    "style3d": {
+      "tri_aniso_ke": [
+        10000.0,
+        10000.0,
+        1000.0
+      ],
+      "edge_aniso_ke": [
+        0.01,
+        0.01,
+        0.005
+      ],
+      "contact": {
+        "ke": 10000.0,
+        "kd": 1.0,
+        "mu": 0.3
+      },
+      "iterations": 12
+    }
+  }
+}

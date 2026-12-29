@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Phase 0 fitting viewer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#eef0f3;font:14px system-ui}#hud{position:fixed;top:8px;left:8px;background:#fffc;padding:6px 10px;border-radius:6px}
+button{margin-right:4px}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body><div id="hud"><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="back">Back</button>
+<label><input id="tg" type="checkbox" checked> garment</label> <div id="info">loading…</div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef0f3);
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 20);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8890a0, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(1.5, 2.5, 2.5); scene.add(key);
+const ctl = new OrbitControls(cam, renderer.domElement); ctl.target.set(0, 1.1, 0);
+const views = { front: [0, 1.2, 3.2], side: [3.2, 1.2, 0], back: [0, 1.2, -3.2] };
+function setView(n) { cam.position.set(...views[n]); ctl.update(); }
+document.querySelectorAll('button').forEach(b => b.onclick = () => setView(b.dataset.v)); setView('front');
+const url = new URLSearchParams(location.search).get('glb') || '../artifacts/fitted/fit_phase0.glb';
+new GLTFLoader().load(url, gltf => {
+  scene.add(gltf.scene);
+  const g = []; gltf.scene.traverse(o => { if (o.name.startsWith('garment_')) g.push(o); }); document.getElementById('tg').onchange = e => g.forEach(o => o.visible = e.target.checked);
+  let nv = 0, nt = 0; gltf.scene.traverse(o => { if (o.isMesh) { nv += o.geometry.attributes.position.count; nt += (o.geometry.index?.count ?? 0) / 3; } });
+  const box = new THREE.Box3().setFromObject(gltf.scene), sz = box.getSize(new THREE.Vector3());
+  const info = { loaded: true, vertices: nv, triangles: nt, bbox_m: [sz.x, sz.y, sz.z].map(v => +v.toFixed(3)), extras: gltf.asset.extras ?? null };
+  window.__result = info; document.getElementById('info').textContent = `loaded: ${nv} verts, ${nt} tris, bbox ${info.bbox_m.join('×')} m`;
+  document.title = 'LOADED ' + JSON.stringify(info.bbox_m);
+}, undefined, err => { document.getElementById('info').textContent = 'ERROR ' + err; document.title = 'ERROR'; });
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(() => { ctl.update(); renderer.render(scene, cam); });
+</script></body></html>

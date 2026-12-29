@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "garment": "tshirt_teagan_short_sleeve",
+  "pattern_source": "freesewing/teagan@4.10.2",
+  "note": "Nominal body measurements each size is DRAFTED for (per-size pattern geometry, not scaled copies). Placeholder chart; replace with the shop's real size chart.",
+  "units": "m",
+  "sizes": {
+    "S":  {"stature": 1.70, "chest_circumference": 0.92, "waist_circumference": 0.80, "hip_circumference": 0.94},
+    "M":  {"stature": 1.75, "chest_circumference": 1.00, "waist_circumference": 0.88, "hip_circumference": 0.99},
+    "L":  {"stature": 1.80, "chest_circumference": 1.08, "waist_circumference": 0.96, "hip_circumference": 1.04},
+    "XL": {"stature": 1.85, "chest_circumference": 1.16, "waist_circumference": 1.04, "hip_circumference": 1.10}
+  }
+}

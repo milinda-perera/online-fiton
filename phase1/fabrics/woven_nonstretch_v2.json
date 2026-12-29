@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "name": "woven_nonstretch_v2",
+  "stretch": false,
+  "calibration": {
+    "status": "uncalibrated",
+    "method": null,
+    "note": "Two stages. fit_stage: near-frictionless, puts the garment on and decides whether non-stretch cloth can go round this body (S ~4% vs M <1% of area stretched >3% on two bodies). Drape stage: continues from it with normal friction; slack is pressed in for 1 s, released, then gravity only. v1 used stretch stiffness 1e4, which this solver could not converge: a hanging 18 cm strip dropped 8% of its length in 1 s, so shirts stood off the body. Values chosen by convergence tests and by eye, not measured on real fabric."
+  },
+  "areal_density_kg_m2": 0.15,
+  "solver_params": {
+    "style3d": {
+      "tri_aniso_ke": [
+        300.0,
+        300.0,
+        30.0
+      ],
+      "edge_aniso_ke": [
+        1e-05,
+        1e-05,
+        5e-06
+      ],
+      "contact": {
+        "ke": 10000.0,
+        "kd": 1.0,
+        "mu": 0.3
+      },
+      "iterations": 12,
+      "substeps": 20,
+      "dressing": [
+        3.0,
+        0,
+        60
+      ],
+      "frames": 150,
+      "fit_stage": {
+        "tri_aniso_ke": [
+          1000.0,
+          1000.0,
+          100.0
+        ],
+        "edge_aniso_ke": [
+          0.0001,
+          0.0001,
+          5e-05
+        ],
+        "mu": 0.02,
+        "frames": 240
+      }
+    }
+  }
+}

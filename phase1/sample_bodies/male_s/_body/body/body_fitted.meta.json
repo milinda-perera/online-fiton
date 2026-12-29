@@ -1,0 +1,161 @@
+{
+  "body_id": "body_phase0_01",
+  "environment": {
+    "cores": 16,
+    "cpu": "x86_64",
+    "cuda_available": false,
+    "python": "3.12.3",
+    "torch": "2.16.0+cpu"
+  },
+  "fit_quality": {
+    "errors_m": {
+      "chest_circumference": -6.005606803038965e-05,
+      "hip_circumference": 0.0008717694338374882,
+      "stature": -9.775161742275884e-07,
+      "waist_circumference": 8.020640010741875e-05
+    },
+    "initial_errors_m": {
+      "chest_circumference": -0.015769281530267576,
+      "hip_circumference": 0.02132402668098532,
+      "stature": -0.023828351497650058,
+      "waist_circumference": -0.0671459698101563
+    },
+    "max_abs_error_m": 0.0008717694338374882,
+    "status": "accepted"
+  },
+  "geometry": {
+    "format": "glb",
+    "forward_axis": "+Z",
+    "handedness": "right",
+    "origin": "feet-centre on y=0",
+    "sha256": "64387749450d3a2a5ae8851e2e959da62fe160109209df7f8474c1129c5f9cea",
+    "triangle_count": 27420,
+    "units": "m",
+    "up_axis": "Y",
+    "uri": "body_fitted.glb",
+    "vertex_count": 13718
+  },
+  "landmarks_m": {
+    "elbow_L": [
+      0.330902099609375,
+      1.115477591753006,
+      0.021475553512573242
+    ],
+    "elbow_R": [
+      -0.330902099609375,
+      1.115477591753006,
+      0.021475553512573242
+    ],
+    "head": [
+      -8.932205488937938e-29,
+      1.4968403577804565,
+      0.04853752255439758
+    ],
+    "neck_base": [
+      4.517508378861629e-21,
+      1.4044646620750427,
+      0.012782509438693523
+    ],
+    "pelvis": [
+      -8.816449628933893e-21,
+      0.864383801817894,
+      0.0040833912789821625
+    ],
+    "shoulder_L": [
+      0.162845641374588,
+      1.3049694895744324,
+      0.016634449362754822
+    ],
+    "shoulder_R": [
+      -0.162845641374588,
+      1.3049694895744324,
+      0.016634449362754822
+    ],
+    "wrist_L": [
+      0.4529885947704315,
+      0.9963335692882538,
+      0.19351793825626373
+    ],
+    "wrist_R": [
+      -0.4529885947704315,
+      0.9963335692882538,
+      0.19351793825626373
+    ]
+  },
+  "measurements": {
+    "chest_circumference": {
+      "method": "soft-max (tau 3 mm) torso-only loop perimeter between armpit-0.07H and armpit-0.005H",
+      "unit": "m",
+      "value": 0.8799399439319696
+    },
+    "hip_circumference": {
+      "method": "soft-max (tau 3 mm) torso loop perimeter between crotch+0.03H and 0.57H",
+      "unit": "m",
+      "value": 0.9008717694338375
+    },
+    "shoulder_width": {
+      "method": "joint distance + upper arm thickness",
+      "unit": "m",
+      "value": 0.40708041850725757
+    },
+    "stature": {
+      "method": "bbox_y_extent",
+      "unit": "m",
+      "value": 1.6499990224838257
+    },
+    "underbust_circumference": {
+      "method": "smallest torso perimeter 5-8 cm below the chest line",
+      "unit": "m",
+      "value": 0.8199010611488373
+    },
+    "upper_arm_circumference": {
+      "method": "arm perimeter 12 cm below the shoulder joint",
+      "unit": "m",
+      "value": 0.25569151097961135
+    },
+    "waist_circumference": {
+      "method": "soft-min (tau 3 mm) torso loop perimeter in 0.58-0.68 stature",
+      "unit": "m",
+      "value": 0.7600802064001074
+    }
+  },
+  "model": {
+    "commit": "8f35dc2df1c4062fd2fae86734f9705de50c0c2b",
+    "name": "anny",
+    "rig": "anny",
+    "topology": "anny",
+    "version": "0.6.2"
+  },
+  "phenotype_params": {
+    "age": 0.5,
+    "cupsize": 0.5,
+    "firmness": 0.65,
+    "gender": 0.0,
+    "height": 0.46456205626054276,
+    "local:measure-bust-circ-incr": -0.0973150143397939,
+    "local:measure-hips-circ-incr": -0.18523507313069287,
+    "local:measure-underbust-circ-incr": 0.030066258188822567,
+    "local:measure-waist-circ-incr": 0.174280577878177,
+    "local:stomach-tone-incr": -0.000816333267622766,
+    "local:torso-scale-depth-incr": -0.020190026049457663,
+    "local:torso-scale-horiz-incr": -0.048145179200752605,
+    "muscle": 0.5322764233569854,
+    "proportions": 0.7,
+    "weight": 0.34703640473493413
+  },
+  "pose": "anny_rest_A_like",
+  "schema_version": "1.0",
+  "targets_m": {
+    "chest_circumference": 0.88,
+    "hip_circumference": 0.9,
+    "stature": 1.65,
+    "waist_circumference": 0.76
+  },
+  "timing_s": {
+    "fit": 14.34294867515564,
+    "fit_evals": 4,
+    "generate": 0.41147851943969727,
+    "measure": 0.4701967239379883,
+    "model_load": null
+  }
+}

@@ -1,0 +1,35 @@
+{
+ "schema_version": "1.0",
+ "name": "stretch_knit_v0",
+ "stretch": true,
+ "max_stretch": 0.5,
+ "calibration": {
+  "status": "uncalibrated",
+  "method": null,
+  "note": "Assumed thin jersey with elastane; the 50% stretch limit and all stiffness values are guesses, not measured."
+ },
+ "areal_density_kg_m2": 0.2,
+ "solver_params": {
+  "style3d": {
+   "tri_aniso_ke": [
+    150.0,
+    150.0,
+    50.0
+   ],
+   "edge_aniso_ke": [
+    5e-06,
+    5e-06,
+    2.5e-06
+   ],
+   "contact": {
+    "ke": 10000.0,
+    "kd": 1.0,
+    "mu": 0.1
+   },
+   "iterations": 24,
+   "substeps": 20,
+   "frames": 120,
+   "particle_radius": 0.003
+  }
+ }
+}

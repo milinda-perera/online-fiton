@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "name": "woven_nonstretch_v1",
+  "stretch": false,
+  "calibration": {
+    "status": "uncalibrated",
+    "method": null,
+    "note": "woven_nonstretch_v0 with bending 100x softer (1e-4 instead of 1e-2), because v0 draped like cardboard; stretch, contact and iterations unchanged. Chosen by eye and fold angle, not measured. Checked on CPU: one body (1.70 m) x S/M/L/XL and the example body x M, one run each: 5/5 stable, 0 mm penetration. The 6-body x 4-size bench done for v0 has not been repeated."
+  },
+  "areal_density_kg_m2": 0.15,
+  "solver_params": {
+    "style3d": {
+      "tri_aniso_ke": [
+        10000.0,
+        10000.0,
+        1000.0
+      ],
+      "edge_aniso_ke": [
+        0.0001,
+        0.0001,
+        5e-05
+      ],
+      "contact": {
+        "ke": 10000.0,
+        "kd": 1.0,
+        "mu": 0.3
+      },
+      "iterations": 12
+    }
+  }
+}

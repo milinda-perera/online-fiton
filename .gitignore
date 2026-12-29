@@ -1,0 +1,22 @@
+# Private data: the database, accounts, and customers' bodies
+services/api/data/
+*.db
+*.db-shm
+*.db-wal
+.env*
+
+# Installed software
+.venv*/
+node_modules/
+__pycache__/
+.pytest_cache/
+
+# Unmodified copy of https://github.com/naver/anny at commit 8f35dc2
+spikes/anny-src/
+
+# Generated results. The two built-in sample bodies are kept: the site needs them.
+phase0/artifacts/
+phase1/out*/*
+!phase1/out_male/_body/
+!phase1/out_female/_body/
+graphify-out/

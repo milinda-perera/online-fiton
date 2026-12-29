@@ -1,0 +1,11 @@
+{
+ "schema_version": "1.0",
+ "gender": 1.0,
+ "measurements_m": {
+  "stature": 1.7,
+  "chest_circumference": 1.04,
+  "waist_circumference": 0.88,
+  "hip_circumference": 1.1,
+  "underbust_circumference": 0.93
+ }
+}
